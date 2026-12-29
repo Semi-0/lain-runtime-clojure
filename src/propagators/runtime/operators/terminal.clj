@@ -92,6 +92,14 @@
 (defn- facts [network id]
   (event/latest-facts (net/network-cell-content network id)))
 
+(defn- transform-event [target fact f]
+  (message target
+           (event/event-fact
+            {:input-id target :source (event/source fact)
+             :timestamp (event/timestamp fact) :source-state (event/source-state fact)
+             :value (when (event/active? fact) (f (event/event-value fact)))
+             :evidence (event/fact-evidence fact)})))
+
 (def substitute
   (operator/operator-closure
    {:name 'event:substitute
@@ -107,14 +115,7 @@
                      (unary-stage
                       'event:substitute
                       (fn [n input target]
-                        (mapv (fn [fact]
-                                (message target
-                                         (event/event-fact
-                                          {:input-id target :source (event/source fact)
-                                           :timestamp (event/timestamp fact)
-                                           :source-state (event/source-state fact)
-                                           :value (when (event/active? fact) replacement)
-                                           :evidence (event/fact-evidence fact)})))
+                        (mapv #(transform-event target % (constantly replacement))
                               (facts n input)))))]})))}))
 
 (def console
@@ -171,10 +172,14 @@
                                  (unary-stage
                                   'visualize
                                   (fn [n input target]
-                                    (let [graph (payload n input)]
-                                      (when (and (map? graph) (contains? graph :nodes))
-                                        [(message target {:terminal/graph graph
-                                                          :terminal/options opts})])))))]}))))}))
+                                    (let [events (facts n input)
+                                          drawing (fn [graph] {:terminal/graph graph
+                                                               :terminal/options opts})]
+                                      (if (seq events)
+                                        (mapv #(transform-event target % drawing) events)
+                                        (let [graph (payload n input)]
+                                          (when (and (map? graph) (contains? graph :nodes))
+                                            [(message target (drawing graph))])))))))]}))))}))
 
 (def struct-operator
   (operator/operator-closure
