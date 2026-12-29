@@ -1,3 +1,2 @@
-(|> (clock:in 1000)
-    (event:substitute "let's all love lain")
-    console:out)
+(-> (clock:in)
+    (console:toggle "let's all love lain"))

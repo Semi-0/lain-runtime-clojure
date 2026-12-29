@@ -36,7 +36,7 @@
             names))))))
 
 (defn- clock-message [network interval-id options-id target]
-  (let [interval (payload network interval-id)
+  (let [interval (if interval-id (payload network interval-id) 1000)
         options (when options-id (payload network options-id))]
     (when (and (not (value/unusable? interval))
                (or (nil? options-id) (not (value/unusable? options))))
@@ -58,8 +58,8 @@
    {:name 'clock:in
     :static-installer
     (fn [network args target]
-      (when-not (<= 1 (count args) 2)
-        (throw (ex-info "clock:in expects milliseconds and optional clock options" {})))
+      (when-not (<= (count args) 2)
+        (throw (ex-info "clock:in takes optional milliseconds and clock options" {})))
       (let [[interval options] args
             out (ids/boundary-outbox-id)
             network (-> network (nb/ensure-cell target) (event/mark-protocol-cell target))
@@ -118,29 +118,54 @@
                         (mapv #(transform-event target % (constantly replacement))
                               (facts n input)))))]})))}))
 
+(defn- console-messages [network input target display]
+  (let [events (facts network input)
+        v (payload network input)
+        request (fn [source epoch content]
+                  (let [id [:terminal/console target source]]
+                    (outbox [id epoch] {:boundary/effect true :boundary/id id
+                                       :boundary/port :terminal :boundary/kind :terminal/print
+                                       :boundary/payload content :boundary/epoch epoch})))]
+    (if (seq events)
+      (mapv (fn [fact]
+              (let [evidence (event/fact-evidence fact)]
+                (request (event/source fact) (event/timestamp fact)
+                         {:source (event/source fact)
+                          :label (some :clock/label evidence)
+                          :premises (vec (distinct (mapcat :clock/premises evidence)))
+                          :value (when (event/active? fact) (display (event/event-value fact)))
+                          :active? (event/active? fact)})))
+            events)
+      (when-not (value/unusable? v)
+        [(request nil (or (:runtime/commit-tick (net/net-dict-or-empty network)) 0)
+                  {:value (display v) :active? true})]))))
+
 (def console
-  (unary-stage
-   'console:out
-   (fn [network input target]
-     (let [events (facts network input)
-           v (payload network input)
-           request (fn [source epoch content]
-                     (let [id [:terminal/console target source]]
-                       (outbox [id epoch] {:boundary/effect true :boundary/id id
-                                   :boundary/port :terminal :boundary/kind :terminal/print
-                                   :boundary/payload content :boundary/epoch epoch})))]
-       (if (seq events)
-         (mapv (fn [fact]
-                 (let [evidence (event/fact-evidence fact)]
-                   (request (event/source fact) (event/timestamp fact)
-                            {:source (event/source fact)
-                             :label (some :clock/label evidence)
-                             :premises (vec (distinct (mapcat :clock/premises evidence)))
-                             :value (event/event-value fact)
-                             :active? (event/active? fact)})))
-               events)
-         (when-not (value/unusable? v)
-           [(request nil (or (:runtime/commit-tick (net/net-dict-or-empty network)) 0) {:value v :active? true})]))))))
+  (unary-stage 'console:out
+               (fn [network input target]
+                 (console-messages network input target identity))))
+
+(def toggle
+  (operator/operator-closure
+   {:name 'console:toggle
+    :static-installer
+    (fn [network [message-id :as args] input]
+      (when-not (= 1 (count args))
+        (throw (ex-info "console:toggle expects a message" {})))
+      (let [out (ids/boundary-outbox-id)
+            prepared (-> network (nb/ensure-cell input) (nb/ensure-cell out)
+                         (event/mark-protocol-cell input))
+            [id installed]
+            ((prop/construct-propagator
+              (ids/stable-node-id :terminal/toggle input)
+              :terminal/toggle
+              (fn [_ _ current]
+                (let [text (payload current message-id)]
+                  (when-not (value/unusable? text)
+                    (console-messages current input input (constantly text)))))
+              [input message-id] [out])
+             prepared)]
+        [installed [id] input]))}))
 
 (def pipe
   (operator/operator-closure
@@ -238,4 +263,4 @@
 
 (def bindings
   [['clock:in clock-operator] ['event:substitute substitute]
-   ['console:out console] ['|> pipe] ['visualize visualize] ['struct struct-operator] ['compose compose-operator] ['slot slot-operator]])
+   ['console:out console] ['console:toggle toggle] ['|> pipe] ['visualize visualize] ['struct struct-operator] ['compose compose-operator] ['slot slot-operator]])

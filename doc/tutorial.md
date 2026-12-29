@@ -2,7 +2,14 @@
 
 ## Propagators
 
-A cell accumulates information. A propagator relates cells and can contribute new information as its inputs change. The quickstart's pipe connects a clock to a stage that changes the event payload, then to the console.
+A cell accumulates information. A propagator relates cells and can contribute new information as its inputs change. The quickstart connects one clock input to a console endpoint. To see the
+payload transformation as its own stage, write the same behavior as a pipe:
+
+```clojure
+(|> (clock:in)
+    (event:substitute "let's all love lain")
+    console:out)
+```
 
 ## Compiler
 
