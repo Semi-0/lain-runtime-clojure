@@ -56,11 +56,11 @@
 
 (def clock-operator
   (operator/operator-closure
-   {:name 'clock:in
+   {:name 'time:in
     :static-installer
     (fn [network args target]
       (when-not (<= (count args) 2)
-        (throw (ex-info "clock:in takes optional milliseconds and clock options" {})))
+        (throw (ex-info "time:in takes optional milliseconds and clock options" {})))
       (let [[interval options] args
             out (ids/boundary-outbox-id)
             network (-> network (nb/ensure-cell target) (event/mark-protocol-cell target))
@@ -189,5 +189,5 @@
                                             [(message target (drawing graph))])))))))]}))))}))
 
 (def bindings
-  [['clock:in clock-operator] ['event:substitute substitute]
+  [['time:in clock-operator] ['event:substitute substitute]
    ['console:out console] ['console:toggle toggle] ['visualize visualize]])

@@ -6,7 +6,7 @@ A cell accumulates information. A propagator relates cells and can contribute ne
 payload transformation as its own stage, write the same behavior as a pipe:
 
 ```clojure
-(|> (clock:in)
+(|> (time:in)
     (event:substitute "let's all love lain")
     console:out)
 ```

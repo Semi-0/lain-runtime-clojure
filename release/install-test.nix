@@ -11,6 +11,7 @@ let
   '';
   smoke = pkgs.writeShellScript "lain-vm-smoke" ''
     set -euo pipefail
+    cp "$HOME/.local/share/lain/versions/${candidateVersion}/examples/hello.lain" "$HOME/hello.lain"
     : > "$HOME/output"
     {
       for ((second = 0; second < 600; second++)); do
@@ -45,10 +46,10 @@ pkgs.testers.runNixOSTest {
     machine.succeed("su - reader -c 'test -z \"$(command -v java)\"'")
     machine.succeed("su - reader -c '${installer} ${previousVersion}'")
     machine.succeed("su - reader -c 'lain --version' | grep -Fx ${pkgs.lib.escapeShellArg previousVersion}")
-    machine.succeed("su - reader -c 'cp ~/.local/share/lain/versions/${previousVersion}/examples/hello.lain ~/hello.lain'")
+    machine.succeed("su - reader -c 'cp ~/.local/share/lain/versions/${previousVersion}/examples/hello.lain ~/existing-project.lain'")
     machine.succeed("su - reader -c 'export LAIN_RELEASE_BASE=file://${assets}; lain update ${candidateVersion}'")
     machine.succeed("su - reader -c 'lain --version' | grep -Fx ${pkgs.lib.escapeShellArg candidateVersion}")
-    machine.succeed("su - reader -c 'cmp ~/hello.lain ~/.local/share/lain/versions/${previousVersion}/examples/hello.lain'")
+    machine.succeed("su - reader -c 'cmp ~/existing-project.lain ~/.local/share/lain/versions/${previousVersion}/examples/hello.lain'")
     machine.succeed("su - reader -c '${smoke}'")
     machine.succeed("grep -F \"let's all love lain\" /home/reader/output")
     machine.succeed("grep -E '^ \\[source:' /home/reader/output")

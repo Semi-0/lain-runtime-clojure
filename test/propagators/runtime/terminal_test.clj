@@ -74,7 +74,7 @@
         session (project/open-project {:file "examples/hello.lain"
                                        :console-writer #(swap! output conj %)})
         source (first (keys (:clock/subscriptions @session)))]
-    (loader/load-source! session "(|> (clock:in) (event:substitute 7) (history 2) console:out)")
+    (loader/load-source! session "(|> (time:in) (event:substitute 7) (history 2) console:out)")
     (let [history-source (first (remove #{source} (keys (:clock/subscriptions @session))))]
       (dotimes [_ 3] (clock/tick-clock! session history-source (constantly 1000)))
       (is (= [[7] [7 7]] (mapv :value @output))))))
