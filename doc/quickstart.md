@@ -7,7 +7,7 @@ Lain is an experimental coordination language built on propagators, and a slight
 On Linux x86_64 or ARM64, use Bash, curl, tar, coreutils, and flock. The distribution includes Java, the compiler, and the runtime dependencies.
 
 ```bash
-curl -fLO https://github.com/Semi-0/lain-runtime-clojure/releases/download/v0.1.0-alpha.1/install.sh
+curl -fLO https://github.com/Semi-0/lain/releases/download/v0.1.0-alpha.1/install.sh
 bash install.sh v0.1.0-alpha.1
 export PATH="$HOME/.local/bin:$PATH"
 lain --version
