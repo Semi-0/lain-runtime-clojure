@@ -4,3 +4,6 @@
 .DS_Store
 better-layering/
 *.p12
+
+# Local XR TLS keystore
+/xr-local.p12
