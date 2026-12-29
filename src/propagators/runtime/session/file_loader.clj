@@ -53,6 +53,8 @@
    (let [source (normalized-source text)
          load-result (runtime/extend-source! session {:source source
                                                       :client-id client-id})]
+     (when-let [error (:error load-result)]
+       (throw (ex-info (:message error) error)))
      ;; Deterministic topology IDs can repeat after a complete replacement.
      ;; A public runtime generation distinguishes commands from the old session.
      (swap! session

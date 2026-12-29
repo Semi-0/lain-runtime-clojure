@@ -1,5 +1,5 @@
 (ns propagators.runtime.session.clock
-  "Runtime-owned scheduling for declarative `clock-in` subscriptions."
+  "Runtime-owned scheduling for declarative `clock:in` subscriptions."
   (:require [propagators.runtime.boundary.effects :as effects]
             [propagators.runtime.session.input :as input]
             [propagators.runtime.session.state :as state]
@@ -25,20 +25,21 @@
     (or (empty? contexts)
         (every? #(context-active? (:program/net runtime-state) %) contexts))))
 
-(defn clock-update
-  [subscription epoch wallclock-ms]
-  (event/active-event (:clock/target-id subscription)
-                      (or (:clock/source-id subscription)
-                          (:clock/id subscription))
-                      epoch
-                      wallclock-ms))
+(defn- clock-fact [subscription epoch fields]
+  (let [target (:clock/target-id subscription)
+        source (or (:clock/source-id subscription) (:clock/id subscription))
+        evidence {:input-id target :source source :timestamp epoch
+                  :clock/label (:clock/label subscription)
+                  :clock/premises (:clock/premises subscription)}]
+    (event/event-fact (merge {:input-id target :source source :timestamp epoch
+                              :evidence #{evidence}}
+                             fields))))
 
-(defn clock-retraction
-  [subscription epoch]
-  (event/retraction-event (:clock/target-id subscription)
-                          (or (:clock/source-id subscription)
-                              (:clock/id subscription))
-                          epoch))
+(defn clock-update [subscription epoch wallclock-ms]
+  (clock-fact subscription epoch {:value wallclock-ms}))
+
+(defn clock-retraction [subscription epoch]
+  (clock-fact subscription epoch {:source-state event/retracted-state}))
 
 (defn- epoch-key
   [subscription]
@@ -60,19 +61,27 @@
   ([session subscription-id]
    (tick-clock! session subscription-id #(System/currentTimeMillis)))
   ([session subscription-id now]
-   (state/mutate-session!
-    session
-    (fn [runtime-state]
-      (if-let [subscription
-               (get-in runtime-state [:clock/subscriptions subscription-id])]
-        (if (subscription-active? runtime-state subscription)
-          (let [epoch (inc (long (get-in runtime-state
-                                         [:clock/epochs (epoch-key subscription)]
-                                         0)))]
-            (apply-clock-update runtime-state subscription
-                                (clock-update subscription epoch (long (now)))))
-          runtime-state)
-        runtime-state)))))
+   (let [ticked? (volatile! false)
+         result
+         (state/mutate-session!
+          session
+          (fn [runtime-state]
+            (if-let [subscription (get-in runtime-state [:clock/subscriptions subscription-id])]
+              (if (and (not (:terminal/paused? runtime-state))
+                       (subscription-active? runtime-state subscription))
+                (let [epoch (inc (long (get-in runtime-state
+                                               [:clock/epochs (epoch-key subscription)]
+                                               0)))
+                      updated (apply-clock-update runtime-state subscription
+                                                  (clock-update subscription epoch (long (now))))]
+                  (vreset! ticked? true)
+                  updated)
+                runtime-state)
+              runtime-state)))]
+     (when @ticked?
+       (when-let [refresh (get-in result [:runtime/options :refresh-clock-traces])]
+         (refresh session)))
+     result)))
 
 (defn- start-runner
   [session subscription]

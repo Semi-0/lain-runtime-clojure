@@ -1,0 +1,103 @@
+(ns propagators.runtime.project
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [propagators.runtime :as runtime]
+            [propagators.runtime.boundary.effects :as effects]
+            [propagators.runtime.ids :as ids]
+            [propagators.runtime.operators.terminal :as terminal]
+            [propagators.runtime.operators.combinators :as combinators]
+            [propagators.runtime.session.extension :as extension]
+            [propagators.runtime.session.environment-io :as environment-io]
+            [propagators.runtime.session.file-loader :as loader]
+            [propagators.runtime.session.program :as program]
+            [propagators.runtime.session.state :as state])
+  (:import [clojure.lang Compiler DynamicClassLoader RT]))
+
+(defn- manifest [root]
+  (let [file (io/file root "lain.edn")]
+    (if (.isFile file) (edn/read-string (slurp file)) {})))
+
+(defn- rooted [root path] (.getCanonicalFile (io/file root path)))
+
+(defn- snapshot [root]
+  (let [{:keys [extensions sources]} (manifest root)
+        fingerprint (fn [path]
+                      (let [file (rooted root path)]
+                        [path (environment-io/file-digest file)]))]
+    (concat (map (fn [entry]
+                   [[:extension (:id entry)] entry
+                    (mapv fingerprint (cond-> (:jars entry) (:script entry) (conj (:script entry))))])
+                 extensions)
+            (map (fn [source] [[:source source] source [(fingerprint source)]]) sources))))
+
+(defn- install-host! [session root {:keys [script jars factory id]}]
+  (let [thread (Thread/currentThread)
+        previous (.getContextClassLoader thread)
+        host-loader (DynamicClassLoader. (or (:terminal/class-loader @session) (RT/baseLoader)))]
+    (doseq [jar jars] (.addURL host-loader (.toURL (.toURI (rooted root jar)))))
+    (try
+      (.setContextClassLoader thread host-loader)
+      (with-bindings {Compiler/LOADER host-loader}
+        (when script (load-file (.getPath (rooted root script))))
+        (let [bundle ((requiring-resolve factory))]
+          (when-not (= id (extension/extension-id bundle))
+            (throw (ex-info "Extension factory returned a different id" {:id id})))
+          (runtime/install-session-extension! session bundle {:outbox-id (ids/boundary-outbox-id)})))
+      (swap! session assoc :terminal/class-loader host-loader)
+      (finally (.setContextClassLoader thread previous)))))
+
+(defn extend! [session]
+  (locking session
+    (let [root (:terminal/root @session)
+          entries (vec (snapshot root))
+          indexed (into {} (map (juxt first identity)) entries)
+          installed (:terminal/extensions @session)]
+      (when-not (= (count entries) (count indexed))
+        (throw (ex-info "Project contains duplicate extension ids or sources" {})))
+      (doseq [[key previous] installed]
+        (when-not (= previous (indexed key))
+          (throw (ex-info "An installed extension changed. Use :restart." {:entry key}))))
+      (let [candidate (atom (assoc-in @session [:runtime/options :console-writer] nil))
+            additions (remove #(contains? installed (first %)) entries)]
+        (doseq [[[type _] entry] additions]
+          (case type
+            :extension (install-host! candidate root entry)
+            :source (loader/load-file! candidate (rooted root entry))))
+        (when (seq additions)
+          (reset! session (-> @candidate
+                              (assoc :terminal/extensions indexed)
+                              (assoc :runtime/options (:runtime/options @session))
+                              program/repair-unresolved-application-operators)))
+        {:added (count additions)}))))
+
+(defn open-project [{:keys [file console-writer]}]
+  (let [entry (.getCanonicalFile (io/file file))
+        session (runtime/new-session {:console-writer console-writer
+                                     :refresh-clock-traces runtime/schedule-trace-refreshes!})]
+    (runtime/install-session-extension!
+     session (extension/extension-bundle {:id :lain/terminal :bindings (into terminal/bindings combinators/bindings) :effects []})
+     {:outbox-id (ids/boundary-outbox-id)})
+    (swap! session assoc :terminal/root (.getParentFile entry))
+    (loader/load-source! session (slurp (io/resource "propagators/runtime/terminal.lain")))
+    (extend! session)
+    (loader/load-file! session entry)
+    session))
+
+(defn set-premise! [session name active?]
+  (locking session
+    (when-not (contains? (:terminal/premises @session) name)
+      (throw (ex-info "Unknown clock premise" {:premise name})))
+    (state/mutate-session! session #(effects/set-clock-premise % name active?))
+    (runtime/schedule-clock-subscriptions! session)))
+
+(defn control! [session {:keys [op premise]}]
+  (case op
+    :pause (do (state/mutate-session! session #(assoc % :terminal/paused? true))
+               {:paused true})
+    :resume (do (state/mutate-session! session #(assoc % :terminal/paused? false))
+                {:paused false})
+    :assert (set-premise! session premise true)
+    :retract (set-premise! session premise false)
+    :extend (extend! session)
+    :status (select-keys @session [:terminal/paused? :terminal/premises])
+    (throw (ex-info "Unknown session control" {:op op}))))

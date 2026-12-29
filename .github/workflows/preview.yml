@@ -1,0 +1,74 @@
+name: Preview archives
+on:
+  push:
+    branches: [codex/lain-terminal-preview]
+    paths: ['src/**', 'examples/**', 'release/**', 'deps.edn', '.github/workflows/preview.yml']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Preview tag for the staged archives
+        default: v0.1.0-alpha.1
+        required: true
+      temurin_tag:
+        description: Exact Temurin 17 tag (include the build number)
+        required: true
+
+jobs:
+  archive:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: DeLaGuardo/setup-clojure@13.4
+        with:
+          cli: 1.12.4.1618
+      - run: clojure -M:test
+      - run: release/check-java-extension.sh
+      - name: Fetch and verify the pinned Temurin JRE
+        env:
+          TEMURIN_TAG: ${{ inputs.temurin_tag || 'jdk-17.0.21.1+2' }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          [[ $TEMURIN_TAG =~ ^jdk-17[.]0[.][0-9]+([.][0-9]+)?[+][0-9]+$ ]]
+          file="OpenJDK17U-jre_${ARCH}_linux_hotspot_${TEMURIN_TAG#jdk-}.tar.gz"
+          file=${file/+/_}
+          base="https://github.com/adoptium/temurin17-binaries/releases/download/${TEMURIN_TAG/+/%2B}"
+          mkdir -p target/jre
+          curl -fLSs "$base/$file" -o "target/$file"
+          curl -fLSs "$base/$file.sha256.txt" -o "target/$file.sha256.txt"
+          (cd target; sha256sum --check "$file.sha256.txt")
+          tar -xzf "target/$file" --strip-components=1 -C target/jre
+      - name: Assemble candidate
+        env:
+          VERSION: ${{ inputs.version || 'v0.1.0-alpha.1' }}
+        run: |
+          [[ $VERSION =~ ^v[0-9]+[.][0-9]+[.][0-9]+(-[A-Za-z0-9.-]+)?$ ]]
+          release/build.sh v0.1.0-alpha.0 "$PWD/target/jre"
+          release/build.sh "$VERSION" "$PWD/target/jre"
+      - uses: cachix/install-nix-action@v31
+      - name: Test the actual archives in a clean Nix VM
+        env:
+          VERSION: ${{ inputs.version || 'v0.1.0-alpha.1' }}
+        run: |
+          nix-build release/install-test.nix --no-out-link \
+            --arg pkgs 'import (builtins.fetchTarball "https://github.com/NixOS/nixpkgs/archive/c0e0185d28c3e3e945c9a937dc59cc1f7ea5c684.tar.gz") {}' \
+            --arg releaseAssets "$PWD/target/release" \
+            --argstr previousVersion v0.1.0-alpha.0 \
+            --argstr candidateVersion "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lain-preview-${{ matrix.arch }}
+          path: target/release/${{ inputs.version || 'v0.1.0-alpha.1' }}/*.tar.gz*
+          if-no-files-found: error

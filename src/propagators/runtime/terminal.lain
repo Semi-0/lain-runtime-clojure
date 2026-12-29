@@ -1,0 +1,12 @@
+(define observe
+  (network [root]
+    (let-cell [graph]
+      (trace root :both graph)
+      (|> graph (visualize) console:out))))
+
+(define constraint:+
+  (network [a b c]
+    (-> (+ a b) c)
+    (-> (- c b) a)
+    (-> (- c a) b)
+    (list a b c)))

@@ -1,0 +1,55 @@
+{ pkgs
+, releaseAssets
+, previousVersion
+, candidateVersion
+}:
+let
+  assets = builtins.path { path = releaseAssets; name = "lain-release-assets"; };
+  installer = pkgs.writeShellScript "lain-vm-install" ''
+    export LAIN_RELEASE_BASE="file://${assets}"
+    exec ${pkgs.bash}/bin/bash ${./install.sh} "$@"
+  '';
+  smoke = pkgs.writeShellScript "lain-vm-smoke" ''
+    set -euo pipefail
+    cp "$HOME/.local/share/lain/versions/${candidateVersion}/examples/hello.lain" "$HOME/hello.lain"
+    : > "$HOME/output"
+    {
+      for ((second = 0; second < 180; second++)); do
+        if grep -Fxq ' [source: clock-1, premises: clock-1-enabled]' "$HOME/output"; then
+          printf ':quit\n'
+          exit 0
+        fi
+        sleep 1
+      done
+      printf ':quit\n'
+      exit 1
+    } | lain run "$HOME/hello.lain" > "$HOME/output"
+  '';
+in
+pkgs.testers.runNixOSTest {
+  name = "lain-clean-install";
+  requiredFeatures.kvm = false;
+  nodes.machine = { pkgs, ... }: {
+    environment.systemPackages = with pkgs; [ bash curl gnutar gzip coreutils util-linux ];
+    programs.nix-ld.enable = true;
+    users.users.reader = {
+      isNormalUser = true;
+      shell = pkgs.bashInteractive;
+    };
+  };
+  testScript = ''
+    machine.wait_for_unit("multi-user.target")
+    machine.succeed("su - reader -c 'test -z \"$(command -v java)\"'")
+    machine.succeed("su - reader -c '${installer} ${previousVersion}'")
+    machine.succeed("su - reader -c 'lain --version' | grep -Fx ${pkgs.lib.escapeShellArg previousVersion}")
+    machine.succeed("su - reader -c 'export LAIN_RELEASE_BASE=file://${assets}; lain update ${candidateVersion}'")
+    machine.succeed("su - reader -c 'lain --version' | grep -Fx ${pkgs.lib.escapeShellArg candidateVersion}")
+    machine.succeed("su - reader -c '${smoke}'")
+    machine.succeed("grep -F \"let's all love lain\" /home/reader/output")
+    machine.succeed("grep -E '^ \\[source:' /home/reader/output")
+    machine.succeed("mkdir -p /tmp/bad-assets/v999.0.0")
+    machine.succeed("arch=$(uname -m); asset=/tmp/bad-assets/v999.0.0/lain-v999.0.0-linux-$arch.tar.gz; cp ${assets}/${candidateVersion}/lain-${candidateVersion}-linux-$arch.tar.gz \"$asset\"; sha256sum \"$asset\" > \"$asset.sha256\"; echo corrupt >> \"$asset\"")
+    machine.fail("su - reader -c 'export LAIN_RELEASE_BASE=file:///tmp/bad-assets; lain update v999.0.0'")
+    machine.succeed("su - reader -c 'lain --version' | grep -Fx ${pkgs.lib.escapeShellArg candidateVersion}")
+  '';
+}

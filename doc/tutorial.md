@@ -1,0 +1,78 @@
+# One program through the layers
+
+## Propagators
+
+A cell accumulates information. A propagator relates cells and can contribute new information as its inputs change. The quickstart connects one clock input to a console endpoint. To see the
+payload transformation as its own stage, write the same behavior as a pipe:
+
+```clojure
+(|> (clock:in)
+    (event:substitute "let's all love lain")
+    console:out)
+```
+
+## Compiler
+
+The compiler turns a Lain expression into connected cells and propagators. The `|>` combinator connects its stages from left to right. Use `struct` for named slots and `list` for a sequence in Lain source.
+
+## Runtime
+
+The clock introduces ticks from outside the network. The console sends results back outside it after propagation. Use `:topology` for a drawing, or add `(observe fast)` to the two-clock program to trace the named cell. Compose the trace, visualization, and console separately to select a different view.
+
+## Truth maintenance
+
+In the two-clock example, each clock has a named premise. Withdraw one premise with `:retract fast-enabled` and compare the lines that continue. Reassert it with `:assert fast-enabled`. Add a shared premise to both clock configurations to see one fact support two independent branches.
+
+## Project sessions
+
+Place `lain.edn` next to the entry file. Use `:sources` for additional Lain files. The `:extensions` vector accepts entries with `:id`, a qualified `:factory` symbol, and optional `:script` and `:jars` paths. The factory returns a runtime session extension bundle. A local Clojure adapter can call classes in the configured JARs. Extensions run as trusted project code.
+
+Use `:extend` after adding entries to the manifest. Use `:restart` after editing an existing file or replacing a library.
+
+For example, add this entry to `lain.edn`:
+
+```edn
+{:extensions [{:id :demo/format
+               :script "format.clj"
+               :factory demo.format/bundle}]}
+```
+
+Save the following as `format.clj`. A project factory returns an extension
+bundle whose bindings are ordinary compiler operators.
+
+```clojure
+(ns demo.format
+  (:require [propagators.compiler.model.operator-value :as operator]
+            [propagators.infra.message :refer [message]]
+            [propagators.runtime.session.extension :as extension]))
+
+(defn bundle []
+  (extension/extension-bundle
+   {:id :demo/format
+    :effects []
+    :bindings [['demo:greeting
+                (operator/propagator-operator
+                 {:name 'demo:greeting
+                  :activate (fn [_ _ [out] _]
+                              [(message out "hello from the project")])})]]}))
+```
+
+Add the manifest entry while Lain is running and type `:extend`. The current
+clock session keeps running. After starting a project that uses the new
+primitive, `(|> (demo:greeting) console:out)` prints its value.
+
+To control the drawing, connect the tracer to a visualizer stage explicitly:
+
+```clojure
+(let-cell [graph]
+  (trace fast :both graph)
+  (|> graph
+      (visualize (struct :layout :stress :stress-node-spacing 2.2))
+      console:out))
+```
+
+Use `trace:downstream-retained` for one downstream snapshot or
+`trace:downstream-live` to follow distinct snapshots in the running session.
+For example, `(|> (trace:downstream-live fast) (history 3) console:out)`
+records the three most recent arrivals. The history stage retains its own
+window for each use.

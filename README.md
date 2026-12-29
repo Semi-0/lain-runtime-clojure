@@ -27,3 +27,7 @@ clojure -M:test
 
 Committed sibling dependencies use pinned Git SHAs. The Repo workspace may
 provide local-root overrides without changing this file.
+
+## Research preview
+
+See the [quickstart](doc/quickstart.md) and [tutorial](doc/tutorial.md).

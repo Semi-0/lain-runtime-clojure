@@ -1,0 +1,41 @@
+# Lain quickstart
+
+Lain is an experimental coordination language built on propagators, and a slightly excessive love letter. Its intellectual lineage includes Alexey Radul and Gerald Jay Sussman's [The Art of the Propagator](https://dspace.mit.edu/entities/publication/295b4ade-7ab5-4787-b5d1-417905fe7ab0).
+
+## Install
+
+On Linux x86_64 or ARM64, use Bash, curl, tar, coreutils, and flock. The distribution includes Java, the compiler, and the runtime dependencies.
+
+```bash
+curl -fLO https://github.com/Semi-0/lain-runtime-clojure/releases/download/v0.1.0-alpha.1/install.sh
+bash install.sh v0.1.0-alpha.1
+export PATH="$HOME/.local/bin:$PATH"
+lain --version
+```
+
+## Run
+
+Save this as `hello.lain` and run `lain run hello.lain`.
+
+```clojure
+(-> (clock:in)
+    (console:toggle "let's all love lain"))
+```
+
+`clock:in` produces one tick per second by default. The arrow connects that
+input to the console endpoint. Each tick triggers one emission of the greeting.
+
+Use `:pause`, `:resume`, and `:quit` in the same terminal. Open the two-clock example to try `:retract fast-enabled` and `:assert fast-enabled`. Each message is followed by its indented dependency line. An unnamed clock
+gets its own active premise, such as `clock-1-enabled`. Retract it with
+`:retract clock-1-enabled` to stop that clock independently.
+
+Continue with the [layered tutorial](tutorial.md). To install another preview version, run `lain update VERSION`.
+
+## Maintainer verification
+
+Build an archive with `release/build.sh VERSION /absolute/path/to/jre`, using
+the same pinned Temurin archive as the Preview archives workflow. Arrange the
+previous and candidate archives and checksums under separate version
+directories, then run `release/install-test.nix` with a pinned Nixpkgs package
+set and the release asset directory. Run the VM on each supported architecture
+before publishing the tested assets.

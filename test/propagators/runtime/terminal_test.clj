@@ -1,0 +1,71 @@
+(ns propagators.runtime.terminal-test
+  (:require [clojure.test :refer [deftest is]]
+            [propagators.runtime.project :as project]
+            [propagators.runtime.session.file-loader :as loader]
+            [propagators.runtime.session.clock :as clock]))
+
+(deftest clock-pipe-preserves-events
+  (let [output (atom [])
+        session (project/open-project {:file "examples/hello.lain"
+                                       :console-writer #(swap! output conj %)})
+        source (first (keys (:clock/subscriptions @session)))]
+    (is (some? source))
+    (clock/tick-clock! session source (constantly 1000))
+    (clock/tick-clock! session source (constantly 2000))
+    (is (= ["let's all love lain" "let's all love lain"] (mapv :value @output)))
+    (is (= [[:clock-1-enabled] [:clock-1-enabled]] (mapv :premises @output)))))
+
+(deftest clock-premises-are-independent
+  (let [output (atom [])
+        session (project/open-project {:file "examples/clocks.lain"
+                                       :console-writer #(swap! output conj %)})
+        ids (into {} (map (fn [[id clock]] [(:clock/label clock) id]))
+                  (:clock/subscriptions @session))]
+    (is (= #{:fast :slow} (set (keys ids))))
+    (with-redefs [propagators.runtime/schedule-clock-subscriptions! (constantly nil)]
+      (clock/tick-clock! session (:fast ids))
+      (project/set-premise! session :fast-enabled false)
+      (clock/tick-clock! session (:fast ids))
+      (clock/tick-clock! session (:slow ids))
+      (project/set-premise! session :fast-enabled true)
+      (clock/tick-clock! session (:fast ids)))
+    (is (= [[:fast [:fast-enabled]] [:slow [:slow-enabled]] [:fast [:fast-enabled]]]
+           (mapv (juxt :source :premises) @output)))))
+
+(deftest traces-flow-through-the-configurable-visualizer
+  (let [output (atom [])
+        session (project/open-project {:file "examples/clocks.lain"
+                                       :console-writer #(swap! output conj %)})]
+    (loader/load-source!
+     session "(let-cell [g]
+                (trace fast :both g)
+                (|> g (visualize (struct :layout :stress :stress-node-spacing 2.2))
+                    console:out))")
+    (is (some #(= 2.2 (get-in % [:value :terminal/options :stress-node-spacing]))
+              @output))))
+
+(deftest bounded-history-keeps-distinct-repeated-ticks
+  (let [output (atom [])
+        session (project/open-project {:file "examples/hello.lain"
+                                       :console-writer #(swap! output conj %)})
+        source (first (keys (:clock/subscriptions @session)))]
+    (loader/load-source! session "(|> (clock:in) (event:substitute 7) (history 2) console:out)")
+    (let [history-source (first (remove #{source} (keys (:clock/subscriptions @session))))]
+      (dotimes [_ 3] (clock/tick-clock! session history-source (constantly 1000)))
+      (is (= [[7] [7 7]] (mapv :value @output))))))
+
+(deftest retained-and-live-traces-use-native-subscriptions
+  (let [session (project/open-project {:file "examples/clocks.lain"})]
+    (loader/load-source! session "(define retained (trace:downstream-retained fast))
+                                  (define live (trace:observe-live slow :downstream))")
+    (let [traces (filter (comp :changes-only? val) (:trace/subscriptions @session))]
+      (is (= #{true false} (set (map (comp :retained? val) traces))))
+      (is (every? #(= :downstream (get-in (val %) [:request :direction])) traces)))))
+
+(deftest native-combinators-connect-and-filter
+  (let [output (atom [])
+        session (project/open-project {:file "examples/hello.lain"
+                                       :console-writer #(swap! output conj %)})]
+    (loader/load-source! session "(|> (|> 7) (compose) (switch (network [x] true)) console:out)
+                                  (|> 8 (switch (network [x] false)) console:out)")
+    (is (= [7] (mapv :value @output)))))

@@ -1,8 +1,13 @@
 (ns propagators.runtime.api
   "Stable public runtime session and inspection entrypoints."
-  (:require [propagators.runtime.session.commands :as commands]
+  (:require [propagators.runtime.inspection.operators :as operators]
+            [propagators.runtime.session.commands :as commands]
             [propagators.runtime.session.program :as program]
+            [propagators.runtime.project :as project]
             [propagators.runtime.session.state :as state]))
+
+(def open-project project/open-project)
+(def control! project/control!)
 
 (defn create-session
   [options]
@@ -49,9 +54,10 @@
   (if (not (map? request))
     (throw (ex-info "runtime inspection request must be a map"
                     {:request request}))
-    (if (= :semantic-graph (:kind request))
-      (stable-graph (:graph (state/require-state @session)))
+    (case (:kind request)
+      :semantic-graph (stable-graph (:graph (state/require-state @session)))
+      :call-graph (operators/call-graph @session (:name request))
+      :unresolved-operators (operators/unresolved @session)
       (if (keyword? (:op request))
         (dispatch-command session request)
-        (throw (ex-info "unsupported runtime inspection request"
-                        {:request request}))))))
+        (throw (ex-info "unsupported runtime inspection request" {:request request}))))))
