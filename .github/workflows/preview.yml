@@ -33,6 +33,7 @@ jobs:
         with:
           cli: 1.12.4.1618
       - run: clojure -M:test
+      - run: release/check-java-extension.sh
       - name: Fetch and verify the pinned Temurin JRE
         env:
           TEMURIN_TAG: ${{ inputs.temurin_tag || 'jdk-17.0.21.1+2' }}
