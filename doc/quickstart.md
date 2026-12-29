@@ -32,6 +32,25 @@ gets its own active premise, such as `clock-1-enabled`. Retract it with
 
 Continue with the [layered tutorial](tutorial.md). To install another preview version, run `lain update VERSION`.
 
+## Interactive REPL
+
+Run `lain` from your project directory to enter Lain forms in a live session.
+It loads the directory's `lain.edn` when present. To load a program before
+opening the prompt, use `lain repl FILE`.
+
+```text
+$ lain
+lain> (define room 18)
+lain> (+ room 2)
+20
+lain> :quit
+```
+
+You can split a form across lines. An expression displays its current value,
+or `<pending>` when its cell is waiting for information. `:help` lists session
+commands. `:restart` starts a fresh session using the same project setup.
+Use `lain run FILE` to run a file and enter session commands as before.
+
 ## Maintainer verification
 
 Build an archive with `release/build.sh VERSION /absolute/path/to/jre`, using

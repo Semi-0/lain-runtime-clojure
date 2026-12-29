@@ -71,16 +71,17 @@
         {:added (count additions)}))))
 
 (defn open-project [{:keys [file console-writer]}]
-  (let [entry (.getCanonicalFile (io/file file))
+  (let [entry (when file (.getCanonicalFile (io/file file)))
+        root (if entry (.getParentFile entry) (.getCanonicalFile (io/file ".")))
         session (runtime/new-session {:console-writer console-writer
                                      :refresh-clock-traces runtime/schedule-trace-refreshes!})]
     (runtime/install-session-extension!
      session (extension/extension-bundle {:id :lain/terminal :bindings (into terminal/bindings combinators/bindings) :effects []})
      {:outbox-id (ids/boundary-outbox-id)})
-    (swap! session assoc :terminal/root (.getParentFile entry))
+    (swap! session assoc :terminal/root root)
     (loader/load-source! session (slurp (io/resource "propagators/runtime/terminal.lain")))
     (extend! session)
-    (loader/load-file! session entry)
+    (when entry (loader/load-file! session entry))
     session))
 
 (defn set-premise! [session name active?]

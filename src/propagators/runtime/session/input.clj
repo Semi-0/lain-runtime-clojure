@@ -319,9 +319,9 @@
       (loop [current @session
              remaining forms
              installed []]
-        (if-let [form (first remaining)]
+        (if (seq remaining)
           (let [{next-state :state failure :error}
-                (compile-form current external-source-client-id form
+                (compile-form current external-source-client-id (first remaining)
                               {:client-id client-id :kind :external-source})]
             (if failure
               (do
