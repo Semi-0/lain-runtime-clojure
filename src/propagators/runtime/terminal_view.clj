@@ -1,28 +1,73 @@
 (ns propagators.runtime.terminal-view
-  (:require [propagators.tui.graph.vijual :as vijual]))
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str])
+  (:import [java.io File IOException]
+           [java.lang ProcessBuilder$Redirect]
+           [java.nio.charset StandardCharsets]
+           [java.nio.file Files OpenOption StandardOpenOption]
+           [java.util.regex Pattern]))
 
-(def defaults
-  {:stress-node-spacing 1.7 :stress-iterations 200 :stress-refine-iterations 200
-   :routing :shortest-path :arrow-position :end})
+(def layout-option-keys
+  [:layout :stress-node-spacing :stress-iterations :stress-refine-iterations
+   :routing :arrow-position])
 
-(defn draw [graph opts]
+(defn graph-data
+  "Convert a trace graph to the standalone renderer's plain EDN format."
+  [graph opts]
   (let [nodes (:nodes graph)
         values (when (:trace/show-values? graph) (:values graph))
         edges (:edges graph)
         ids (sort-by pr-str (into (set (keys nodes)) cat edges))
-        index (zipmap ids (map #(keyword (str "n" %)) (range)))
-        labels (into {} (map (fn [id]
-                              (let [label (str (get nodes id id))]
-                                [(index id)
-                                 (if (contains? values id)
-                                   (str label " = " (get values id))
-                                   label)]))) ids)
-        links (mapv (fn [[a b]] [(index a) (index b)]) edges)
-        render (case (:layout opts)
-                 :force vijual/draw-force-directed-graph
-                 :sugiyama vijual/draw-sugiyama-graph
-                 (:stress nil) vijual/draw-stress-directed-graph
-                 (throw (ex-info "Unknown graph layout" opts)))]
-    (if (seq ids)
-      (with-out-str (render links labels (merge defaults opts)))
-      "(empty graph)")))
+        index (zipmap ids (map #(str "n" %) (range)))]
+    {:nodes (mapv (fn [id]
+                    (let [label (str (get nodes id id))]
+                      {:id (index id)
+                       :label (if (contains? values id)
+                                (str label " = " (get values id))
+                                label)}))
+                  ids)
+     :edges (mapv (fn [[a b]] [(index a) (index b)]) edges)
+     :options (or opts {})}))
+
+(defn export-topology! [file graph]
+  (Files/writeString (.toPath (io/file file))
+                     (str (pr-str (graph-data graph {})) "\n")
+                     StandardCharsets/UTF_8
+                     (into-array OpenOption [StandardOpenOption/CREATE_NEW
+                                             StandardOpenOption/WRITE]))
+  nil)
+
+(defn- renderer-program []
+  (when-let [path (System/getenv "PATH")]
+    (some (fn [directory]
+            (let [candidate (io/file directory "lain-renderer")]
+              (when (and (.isFile candidate) (.canExecute candidate))
+                (.getAbsolutePath candidate))))
+          (remove str/blank? (str/split path (re-pattern (Pattern/quote File/pathSeparator)))))))
+
+(defn- render [program data]
+  (try
+    (let [process (-> (ProcessBuilder. ^java.util.List [program])
+                      (.redirectError ProcessBuilder$Redirect/INHERIT)
+                      (.start))]
+      (try
+        (with-open [request (io/writer (.getOutputStream process) :encoding "UTF-8")]
+          (binding [*out* request] (prn data)))
+        (let [drawing (with-open [response (io/reader (.getInputStream process) :encoding "UTF-8")]
+                        (slurp response))
+              status (.waitFor process)]
+          (if (zero? status)
+            drawing
+            (binding [*out* *err*]
+              (println "lain-renderer exited with status" status))))
+        (finally
+          (when (.isAlive process) (.destroyForcibly process)))))
+    (catch IOException error
+      (binding [*out* *err*]
+        (println "lain-renderer:" (ex-message error))))))
+
+(defn format-graph [graph opts]
+  (let [data (graph-data graph opts)]
+    (or (when-let [program (renderer-program)]
+          (render program data))
+        (pr-str data))))

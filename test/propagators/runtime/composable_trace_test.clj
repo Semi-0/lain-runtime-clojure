@@ -54,7 +54,7 @@
       (is (= #{2 3 5} (set (vals (:values flow)))))
       (is (= 3 (count (:edges flow))))
       (is (= roots rendered frame))
-      (is (re-find #"total\s*=\s*5" (terminal/draw rendered {})))
+      (is (some #(= "total = 5" (:label %)) (:nodes (terminal/graph-data rendered {}))))
       (is (every? (set (keys (:nodes semantic))) (mapcat identity (vals (:node-aliases semantic)))))
       (loader/load-source! session "(define later (+ total 1))")
       (is (= roots (graph-at @session 'roots)

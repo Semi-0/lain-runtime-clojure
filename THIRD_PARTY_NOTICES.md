@@ -4,14 +4,12 @@ The Lain model builds on Alexey Radul and Gerald Jay Sussman's *The Art of the
 Propagator*. Lain's independently implemented code is MIT. The renderer and
 the bundled dependencies have their own terms.
 
-## Renderer
+## Optional renderer
 
-The terminal uses the customized Vijual implementation from Wired. It includes
-code from Conrad Barski's GPLv3-licensed Vijual. The current candidate loads
-the renderer directly into the Clojure runtime, whose license is EPL-1.0.
-Public distribution of that combination requires a resolved integration path.
-[Vijual source and license](https://github.com/drcode/vijual/blob/4482882baf9fc657d09629b8235ceb10dfe64d32/README) ·
-[Eclipse compatibility FAQ](https://www.eclipse.org/legal/epl/faq/#32)
+Lain core exports topology as EDN and can send it to the separate `lain-renderer`
+executable. The core archive excludes the renderer source and executable. See
+the add-on repository for the customized Vijual implementation, attribution to
+Conrad Barski, and its own distribution terms. [Lain Renderer](https://github.com/Semi-0/lain-renderer)
 
 ## Java and JVM libraries
 

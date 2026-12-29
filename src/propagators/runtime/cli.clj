@@ -8,7 +8,7 @@
 (defn- writer [out]
   (fn [{:keys [value source premises]}]
     (let [display (if-let [graph (and (map? value) (:terminal/graph value))]
-                    (str/trim-newline (view/draw graph (:terminal/options value)))
+                    (str/trim-newline (view/format-graph graph (:terminal/options value)))
                     (str value))
           record (str display "\n [source: " (if (keyword? source) (name source) (or source "-"))
                       ", premises: " (if (seq premises) (str/join ", " (sort (map name premises))) "-")
@@ -28,6 +28,10 @@
       ":topology" (do (emit {:value {:terminal/graph (if arg
                                                       (runtime/semantic-trace @session {:label arg :direction :both})
                                                       (:graph @session))}}) nil)
+      ":export-topology" (do
+                           (when (str/blank? arg)
+                             (throw (ex-info "Usage: :export-topology FILE" {})))
+                           (view/export-topology! arg (:graph @session)))
       ":calls" (do (emit {:value {:terminal/graph (api/inspect session {:kind :call-graph :name arg})}}) nil)
       ":replay" (let [[name index & extra] (str/split (or arg "") #"\s+")
                       index (when index (parse-long index))]

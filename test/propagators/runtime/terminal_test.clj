@@ -1,10 +1,33 @@
 (ns propagators.runtime.terminal-test
-  (:require [clojure.test :refer [deftest is]]
+  (:require [clojure.edn :as edn]
+            [clojure.test :refer [deftest is]]
             [propagators.runtime :as runtime]
             [propagators.runtime.api :as api]
             [propagators.runtime.project :as project]
             [propagators.runtime.session.file-loader :as loader]
-            [propagators.runtime.session.clock :as clock]))
+            [propagators.runtime.session.clock :as clock]
+            [propagators.runtime.terminal-view :as terminal])
+  (:import [java.nio.file FileAlreadyExistsException Files]
+           [java.nio.file.attribute FileAttribute]))
+
+(deftest exported-topology-uses-standalone-renderer-data
+  (let [dir (Files/createTempDirectory "lain-topology" (make-array FileAttribute 0))
+        path (.resolve dir "topology.edn")
+        file (.toFile path)
+        graph {:nodes {:a "input" :b "output"}
+               :edges [[:a :b]]
+               :values {:b 42}
+               :trace/show-values? true}
+        expected {:nodes [{:id "n0" :label "input"} {:id "n1" :label "output = 42"}]
+                  :edges [["n0" "n1"]] :options {}}]
+    (try
+      (terminal/export-topology! file graph)
+      (is (= expected (edn/read-string (slurp file))))
+      (is (thrown? FileAlreadyExistsException (terminal/export-topology! file {})))
+      (is (= expected (edn/read-string (slurp file))))
+      (finally
+        (Files/deleteIfExists path)
+        (Files/delete dir)))))
 
 (deftest clock-pipe-preserves-events
   (let [output (atom [])

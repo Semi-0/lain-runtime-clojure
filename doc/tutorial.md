@@ -17,7 +17,7 @@ The compiler turns a Lain expression into connected cells and propagators. The `
 
 ## Runtime
 
-The clock introduces ticks from outside the network. The console sends results back outside it after propagation. Use `:topology` for a drawing, or add `(observe fast)` to the two-clock program to trace the named cell. Compose the trace, visualization, and console separately to select a different view.
+The clock introduces ticks from outside the network. The console sends results back outside it after propagation. Use `:topology` to inspect the graph, or add `(observe fast)` to the two-clock program to trace the named cell. The terminal prints graph data as EDN and can draw it when the separate `lain-renderer` executable is on `PATH`. Use `:export-topology topology.edn` to save a graph for the standalone renderer.
 
 ## Truth maintenance
 
@@ -79,8 +79,8 @@ Record the three most recent snapshots in a named history cell.
 (define frames (|> (trace:downstream-live fast) (history 3)))
 ```
 
-In the running terminal, enter `:replay frames 0` to draw the oldest retained
-snapshot. The index starts at zero within the current window. Replay draws
+In the running terminal, enter `:replay frames 0` to view the oldest retained
+snapshot. The index starts at zero within the current window. Replay shows
 the captured graph without resampling the live network.
 
 ## Composable tracers

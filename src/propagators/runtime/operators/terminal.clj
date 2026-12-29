@@ -174,7 +174,7 @@
                                    (when-let [id (and arg (obj/existing-slot-cell-id network key arg))]
                                      (let [v (payload network id)]
                                        (when-not (value/unusable? v) [key v])))))
-                           (conj (vec (keys view/defaults)) :layout))]
+                           view/layout-option-keys)]
             {:messages [(message out
                                  (unary-stage
                                   'visualize
