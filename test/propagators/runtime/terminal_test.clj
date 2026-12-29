@@ -47,7 +47,7 @@
     (try
       (let [submitted (project/submit-source!
                        session
-                       {:source "(define starter (time:in 100 (struct :source :starter)))
+                       {:source "(define starter (time:in 100 (struct 'source :starter)))
                                  (define frames (trace:downstream-retained starter))
                                  (|> starter (event:substitute 7) console:out)"})]
         (is (nil? (:error submitted)))
@@ -81,7 +81,7 @@
     (loader/load-source!
      session "(let-cell [g]
                 (trace fast :both g)
-                (|> g (visualize (struct :layout :stress :stress-node-spacing 2.2))
+                (|> g (visualize (struct 'layout :stress 'stress-node-spacing 2.2))
                     console:out))")
     (is (some #(= 2.2 (get-in % [:value :terminal/options :stress-node-spacing]))
               @output))))
@@ -124,3 +124,16 @@
     (loader/load-source! session "(|> (|> 7) (compose) (switch (network [x] true)) console:out)
                                   (|> 8 (switch (network [x] false)) console:out)")
     (is (= [7] (mapv :value @output)))))
+
+(deftest quoted-keys-connect-live-struct-fields
+  (let [output (atom [])
+        session (project/open-project {:console-writer #(swap! output conj %)})
+        loaded (loader/load-source!
+                session
+                "(let-cell [value]
+                   (define reading (struct (quote unit) :celsius))
+                   (p:slot 'temperature value reading)
+                   (-> 42 value)
+                   (|> reading (slot 'temperature) console:out))")]
+    (is (nil? (get-in loaded [:load-result :error])))
+    (is (= [42] (mapv :value @output)))))

@@ -934,18 +934,18 @@
 
 (deftest compile-2-exposes-generic-slot
   (let [compiled (compile-source "(let-cell [obj]
-                                    (p:slot :x 7 obj)
-                                    (+ (p:slot :x obj) 1))")
+                                    (p:slot 'x 7 obj)
+                                    (+ (p:slot 'x obj) 1))")
         n (run-compiled compiled)]
     (is (= 8 (strongest n (:cell compiled))))))
 
 (deftest compile-2-exposes-generic-slot-in-network-closure
-  (let [compiled (compile-source "(let-cell [obj out] (define read-x (network [coll out] (-> (p:slot :x coll) out) (list out))) (p:slot :x 6 obj) (read-x obj out) (+ out 1))")
+  (let [compiled (compile-source "(let-cell [obj out] (define read-x (network [coll out] (-> (p:slot 'x coll) out) (list out))) (p:slot 'x 6 obj) (read-x obj out) (+ out 1))")
         n (run-compiled compiled)]
     (is (= 7 (strongest n (:cell compiled))))))
 
 (deftest compile-2-exposes-generic-slot-write-in-network-closure
-  (let [compiled (compile-source "(let-cell [obj] (define make-x (network [v out] (-> (p:slot :x v out) out) (list out))) (make-x 6 obj) (+ (p:slot :x obj) 1))")
+  (let [compiled (compile-source "(let-cell [obj] (define make-x (network [v out] (-> (p:slot 'x v out) out) (list out))) (make-x 6 obj) (+ (p:slot 'x obj) 1))")
         n (run-compiled compiled)]
     (is (= 7 (strongest n (:cell compiled))))))
 

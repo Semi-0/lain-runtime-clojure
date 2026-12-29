@@ -57,9 +57,9 @@
         (throw (ex-info "struct expects key/value pairs" {})))
       (let [slots (mapv (fn [[key endpoint]] [(payload network key) endpoint])
                         (partition 2 args))]
-        (when-not (and (every? (comp keyword? first) slots)
+        (when-not (and (every? (comp symbol? first) slots)
                        (= (count slots) (count (set (map first slots)))))
-          (throw (ex-info "struct requires distinct keyword keys" {})))
+          (throw (ex-info "struct requires distinct symbol keys such as 'temperature" {})))
         (let [[network props]
               (reduce (fn [[current props] [key endpoint]]
                         (let [[id next] ((obj/p:slot key endpoint output) current)]
@@ -91,8 +91,10 @@
       (when-not (= 1 (count args))
         (throw (ex-info "slot expects a key" {})))
       (let [key (payload network key-id)]
-        (if (value/unusable? key)
-          {:messages []}
+        (cond
+          (value/unusable? key) {:messages []}
+          (not (symbol? key)) (throw (ex-info "slot requires a symbol key such as 'temperature" {}))
+          :else
           {:messages [(message output
                                (operator/operator-closure
                                 {:name 'slot

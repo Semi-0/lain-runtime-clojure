@@ -23,7 +23,7 @@
            (obj/compound-object {(ids/effect-slot-key id) request})))
 
 (defn- named-premises [network options-id]
-  (let [list-id (obj/existing-slot-cell-id network :premises options-id)]
+  (let [list-id (obj/existing-slot-cell-id network 'premises options-id)]
     (loop [id list-id, seen #{}, names []]
       (cond
         (nil? id) names
@@ -43,7 +43,7 @@
                (or (nil? options-id) (not (value/unusable? options))))
       (when-not (and (integer? interval) (<= 1 interval Long/MAX_VALUE))
         (throw (ex-info "Clock interval must be a positive number of milliseconds" {})))
-      (let [label (when options-id (when-let [cell (obj/existing-slot-cell-id network :source options-id)]
+      (let [label (when options-id (when-let [cell (obj/existing-slot-cell-id network 'source options-id)]
                                     (payload network cell)))
             names (if options-id (named-premises network options-id) [])
             id [:terminal/clock target]]
@@ -171,7 +171,7 @@
           {:messages []}
           (let [opts (into {}
                            (keep (fn [key]
-                                   (when-let [id (and arg (obj/existing-slot-cell-id network key arg))]
+                                   (when-let [id (and arg (obj/existing-slot-cell-id network (symbol key) arg))]
                                      (let [v (payload network id)]
                                        (when-not (value/unusable? v) [key v])))))
                            view/layout-option-keys)]

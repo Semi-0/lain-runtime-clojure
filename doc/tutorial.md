@@ -13,7 +13,10 @@ payload transformation as its own stage, write the same behavior as a pipe:
 
 ## Compiler
 
-The compiler turns a Lain expression into connected cells and propagators. The `|>` combinator connects its stages from left to right. Use `struct` for named slots and `list` for a sequence in Lain source.
+The compiler turns a Lain expression into connected cells and propagators.
+The `|>` combinator connects its stages from left to right. Use `struct`
+with quoted names for fields, for example `(struct 'temperature -4)`.
+Use `list` for a sequence in Lain source.
 
 ## Runtime
 
@@ -67,7 +70,7 @@ To control the drawing, connect the tracer to a visualizer stage explicitly:
 (let-cell [graph]
   (trace fast :both graph)
   (|> graph
-      (visualize (struct :layout :stress :stress-node-spacing 2.2))
+      (visualize (struct 'layout :stress 'stress-node-spacing 2.2))
       console:out))
 ```
 

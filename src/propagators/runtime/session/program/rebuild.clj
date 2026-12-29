@@ -1,6 +1,7 @@
 (ns propagators.runtime.session.program.rebuild
   "Transactional rebuild path for compiler-2 runtime source blocks."
   (:require [propagators.runtime.session.program :as program]
+            [propagators.runtime.session.program.source :as source]
             [propagators.runtime.session.state :as state]
             [propagators.runtime.session.program.topology :as topology]
             [propagators.runtime.inspection.temperature :as temperature]
@@ -344,7 +345,7 @@
               (try
                 (boolean
                  (some syms
-                       (mapcat #(tree-seq coll? seq %)
+                       (mapcat source/code-subforms
                                (program/read-source-forms source))))
                 (catch Throwable _
                   false)))

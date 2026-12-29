@@ -1,12 +1,9 @@
 (ns propagators.runtime.session.program.source
   "Compiler source normalization helpers for compiler-2 runtime."
-  (:require [clojure.edn :as edn]
-            [clojure.string :as str]
-            [clojure.walk :as walk]
+  (:require [clojure.walk :as walk]
             [propagators.runtime.session.block-model :as block-model]
             [propagators.compiler.language.parser :as compiler-parser]
-            [propagators.compiler.language.reader :as reader])
-  (:import [java.io PushbackReader StringReader]))
+            [propagators.compiler.language.reader :as reader]))
 
 (def block-by-index block-model/block-by-index)
 
@@ -56,22 +53,13 @@
 (defn trace-source? [source]
   (= 'trace (top-level-form-head source)))
 
-(def ^:private source-reader-eof (Object.))
+(def read-source-forms reader/read-forms)
 
-(defn read-source-forms
-  [source]
-  (let [source (str/replace source
-                            #"\(\s*::(?=\s)"
-                            (str "(" compiler-parser/network-marker))
-        reader (PushbackReader. (StringReader. source))]
-    (loop [forms []]
-      (let [form (edn/read {:eof source-reader-eof} reader)]
-        (if (identical? source-reader-eof form)
-          (do
-            (when-not (seq forms)
-              (throw (ex-info "empty compiler-2 source" {:source source})))
-            forms)
-          (recur (conj forms (reader/validate-source-form form))))))))
+(defn- quoted? [form]
+  (and (seq? form) (= 'quote (first form))))
+
+(defn code-subforms [form]
+  (tree-seq #(and (coll? %) (not (quoted? %))) seq form))
 
 (defn trace-form? [source]
   (try
@@ -80,27 +68,27 @@
        (some (fn [x]
                (and (seq? x)
                     (= 'trace (first x))))
-             (tree-seq coll? seq form))))
+             (code-subforms form))))
     (catch Throwable _
       false)))
 
 (defn normalize-trace-source
   [source]
   (try
-    (let [form (compiler-parser/read-form source)]
-      (pr-str
-       (walk/postwalk
-        (fn [form]
-          (if (and (seq? form)
-                   (= 'trace (first form))
-                   (symbol? (second form)))
-            (cons 'trace
-                  (cons (list 'trace-target
-                              (name (second form))
-                              (second form))
-                        (nnext form)))
-            form))
-        form)))
+    (letfn [(rewrite [form]
+              (if (quoted? form)
+                form
+                (let [form (walk/walk rewrite identity form)]
+                  (if (and (seq? form)
+                           (= 'trace (first form))
+                           (symbol? (second form)))
+                    (cons 'trace
+                          (cons (list 'trace-target
+                                      (name (second form))
+                                      (second form))
+                                (nnext form)))
+                    form))))]
+      (pr-str (rewrite (compiler-parser/read-form source))))
     (catch Throwable _
       source)))
 

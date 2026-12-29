@@ -4,6 +4,7 @@
             [propagators.runtime.session.block-model :as block-model]
             [propagators.runtime.session.input :as input]
             [propagators.runtime.session.program :as program]
+            [propagators.runtime.session.program.source :as source]
             [propagators.runtime.session.state :as state]
             [propagators.runtime.inspection.temperature :as temperature]
             [propagators.runtime.inspection.annotations :as annotations]
@@ -198,7 +199,7 @@
                                       (when (integer? index)
                                         {:index index :strict-past? false}))
                         nil))))
-            (mapcat #(tree-seq coll? seq %) forms)))
+            (mapcat source/code-subforms forms)))
     (catch Throwable _
       [])))
 

@@ -1,7 +1,9 @@
 (ns propagators.runtime.cli-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
-            [propagators.runtime.cli :as cli])
+            [propagators.runtime.cli :as cli]
+            [propagators.runtime.session.clients :as clients]
+            [propagators.runtime.session.program.source :as source])
   (:import [java.io File StringWriter]))
 
 (defn- session-output [args input]
@@ -40,3 +42,19 @@
   (let [{:keys [out err]} (session-output [] "(+ 1\n")]
     (is (str/blank? out))
     (is (str/includes? err "Incomplete Lain form"))))
+
+(deftest repl-accepts-a-quote-across-lines-and-rejects-keyword-fields
+  (let [{:keys [out err]}
+        (session-output [] (str "'\nfield\n"
+                                "(struct :old-field 1)\n"
+                                "(slot :old-field)\n"
+                                ":quit\n"))]
+    (is (= "field\n" out))
+    (is (str/includes? err "struct requires distinct symbol keys"))
+    (is (str/includes? err "slot requires a symbol key"))))
+
+(deftest runtime-does-not-inspect-or-rewrite-quoted-code
+  (is (not (source/trace-form? "'(trace name result)")))
+  (is (= "(quote (trace name result))"
+         (source/normalize-trace-source "'(trace name result)")))
+  (is (= [] (clients/block-targets "'(block 12)"))))
