@@ -14,7 +14,7 @@ let
     cp "$HOME/.local/share/lain/versions/${candidateVersion}/examples/hello.lain" "$HOME/hello.lain"
     : > "$HOME/output"
     {
-      for ((second = 0; second < 180; second++)); do
+      for ((second = 0; second < 600; second++)); do
         if grep -Fxq ' [source: clock-1, premises: clock-1-enabled]' "$HOME/output"; then
           printf ':quit\n'
           exit 0
@@ -30,6 +30,10 @@ pkgs.testers.runNixOSTest {
   name = "lain-clean-install";
   requiredFeatures.kvm = false;
   nodes.machine = { pkgs, ... }: {
+    virtualisation.cores = 2;
+    virtualisation.memorySize = 2048;
+    # Bound startup overhead under software CPU emulation.
+    environment.variables.JAVA_TOOL_OPTIONS = "-XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1";
     environment.systemPackages = with pkgs; [ bash curl gnutar gzip coreutils util-linux ];
     programs.nix-ld.enable = true;
     users.users.reader = {
