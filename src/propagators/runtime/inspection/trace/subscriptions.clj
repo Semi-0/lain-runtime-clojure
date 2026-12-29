@@ -1,6 +1,7 @@
 (ns propagators.runtime.inspection.trace.subscriptions
   "External latest-result trace subscriptions for XR."
   (:require [propagators.runtime.boundary.effects :as effects]
+            [propagators.runtime.inspection.trace.views :as views]
             [propagators.runtime.session.program :as program]
             [propagators.runtime.session.state :as state]
             [propagators.runtime.inspection.temperature :as temperature]
@@ -51,6 +52,11 @@
       (stale-result? state subscription-id epoch)
       (update state :trace/stale-results (fnil inc 0))
 
+      (nil? graph)
+      (if (= epoch (get-in state [:trace/subscriptions subscription-id :scheduled-epoch]))
+        (assoc-in state [:trace/subscriptions subscription-id :pending?] true)
+        state)
+
       (and (:changes-only? subscription) (unchanged-result? state subscription-id graph))
       (assoc-in state [:trace/results subscription-id :epoch] epoch)
 
@@ -92,23 +98,26 @@
 
 (defn- subscription-snapshot
   [state subscription]
-  {:subscription subscription
-   :epoch (runtime-epoch state)
-   :graph (:graph state)})
+  (cond-> {:subscription subscription
+           :epoch (runtime-epoch state)
+           :graph (:graph state)}
+    (get-in subscription [:request :trace/view]) (assoc :network (:program/net state))))
 
 (defn- needs-refresh?
   [state subscription]
   (let [epoch (runtime-epoch state)
         scheduled (long (or (:scheduled-epoch subscription) Long/MIN_VALUE))]
-    (and (< scheduled epoch)
-         (or (not (:retained? subscription))
-             (nil? (:scheduled-epoch subscription))))))
+    (or (:pending? subscription)
+        (and (< scheduled epoch)
+             (or (not (:retained? subscription))
+                 (nil? (:scheduled-epoch subscription)))))))
 
 (defn- mark-scheduled
   [state subscription]
-  (assoc-in state
-            [:trace/subscriptions (:id subscription) :scheduled-epoch]
-            (runtime-epoch state)))
+  (update-in state [:trace/subscriptions (:id subscription)]
+             #(-> %
+                  (assoc :scheduled-epoch (runtime-epoch state))
+                  (dissoc :pending?))))
 
 (defn- schedule-snapshots-state
   [state]
@@ -118,11 +127,13 @@
      (mapv #(subscription-snapshot state %) pending)]))
 
 (defn- compute-result
-  [{:keys [subscription epoch graph]}]
-  {:subscription subscription
-   :epoch epoch
-   :graph (semantic-trace/trace-graph graph
-                                      (:request subscription))})
+  [{:keys [subscription epoch graph network]}]
+  (let [request (:request subscription)]
+    {:subscription subscription
+     :epoch epoch
+     :graph (if (:trace/view request)
+              (views/observe network graph request)
+              (semantic-trace/trace-graph graph request))}))
 
 (defn schedule-refreshes!
   [session]

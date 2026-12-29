@@ -82,3 +82,50 @@ Record the three most recent snapshots in a named history cell.
 In the running terminal, enter `:replay frames 0` to draw the oldest retained
 snapshot. The index starts at zero within the current window. Replay draws
 the captured graph without resampling the live network.
+
+## Composable tracers
+
+The project session supplies callable tracer constructors. Configure an
+observer once, then apply it to a cell. In this example, the high-level
+projection connects the two selected cells through the hidden application
+and displays their captured values.
+
+```clojure
+(define input 2)
+(define total (+ input 3))
+(define inspect-total
+  (tracer:roots modifier:high-level modifier:with-values
+                (modifier:select (list "input" "total"))))
+(define sample (inspect-total total))
+(|> sample (visualize) console:out)
+(define snapshots (|> sample (history 3)))
+```
+
+Use `:replay snapshots 0` to view the same frozen result. The ordinary
+directional tracers, such as `(trace:upstream total)`, also feed directly into
+`visualize` and `history`. The composable root, semantic, and child tracers
+retain their first available observation, while `trace:observe-live` follows
+the current semantic graph.
+
+| Constructor | Input and view |
+| --- | --- |
+| `tracer:roots` | A cell and its connected outer structural relationships |
+| `tracer:semantic` | A cell and its connected semantic graph |
+| `tracer:children` | A cell with one producing call and the call’s immediate structural children |
+| `tracer:dataflow` | A structural graph and the compiler’s application argument and result edges |
+
+The dataflow stage interprets the supplied structural graph using current
+application declarations. Apply it to an unfiltered structural snapshot to
+preserve the applications, for example `((tracer:dataflow) ((tracer:roots) total))`.
+
+`modifier:caller` cuts inspection nodes out of a rooted graph and keeps the
+components connected to its root. `modifier:select` waits for a complete Lain
+list, accepts an empty list for an empty view, and unions repeated selections.
+Labels must identify exactly one node in the selected graph. The runtime
+records a trace error for an absent or ambiguous label or producing call.
+Add `modifier:high-level` to connect selected nodes through hidden intermediate
+nodes. Without it, the selection retains direct edges between those nodes.
+
+These are retained graph values. The previous research runtime’s
+observation-qualified facts, proof and completeness queries, shared acquisition,
+and in-place refinement of archived scopes are outside this preview API.

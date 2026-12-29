@@ -7,10 +7,16 @@
 
 (defn draw [graph opts]
   (let [nodes (:nodes graph)
+        values (when (:trace/show-values? graph) (:values graph))
         edges (:edges graph)
         ids (sort-by pr-str (into (set (keys nodes)) cat edges))
         index (zipmap ids (map #(keyword (str "n" %)) (range)))
-        labels (into {} (map (fn [id] [(index id) (str (get nodes id id))])) ids)
+        labels (into {} (map (fn [id]
+                              (let [label (str (get nodes id id))]
+                                [(index id)
+                                 (if (contains? values id)
+                                   (str label " = " (get values id))
+                                   label)]))) ids)
         links (mapv (fn [[a b]] [(index a) (index b)]) edges)
         render (case (:layout opts)
                  :force vijual/draw-force-directed-graph
