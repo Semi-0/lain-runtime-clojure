@@ -9,6 +9,22 @@ let
     export LAIN_RELEASE_BASE="file://${assets}"
     exec ${pkgs.bash}/bin/bash ${./install.sh} "$@"
   '';
+  smoke = pkgs.writeShellScript "lain-vm-smoke" ''
+    set -euo pipefail
+    cp "$HOME/.local/share/lain/versions/${candidateVersion}/examples/hello.lain" "$HOME/hello.lain"
+    : > "$HOME/output"
+    {
+      for ((second = 0; second < 180; second++)); do
+        if grep -Fxq ' [source: clock-1, premises: clock-1-enabled]' "$HOME/output"; then
+          printf ':quit\n'
+          exit 0
+        fi
+        sleep 1
+      done
+      printf ':quit\n'
+      exit 1
+    } | lain run "$HOME/hello.lain" > "$HOME/output"
+  '';
 in
 pkgs.testers.runNixOSTest {
   name = "lain-clean-install";
@@ -28,7 +44,7 @@ pkgs.testers.runNixOSTest {
     machine.succeed("su - reader -c 'lain --version' | grep -Fx ${pkgs.lib.escapeShellArg previousVersion}")
     machine.succeed("su - reader -c 'export LAIN_RELEASE_BASE=file://${assets}; lain update ${candidateVersion}'")
     machine.succeed("su - reader -c 'lain --version' | grep -Fx ${pkgs.lib.escapeShellArg candidateVersion}")
-    machine.succeed("su - reader -c 'cp ~/.local/bin/../share/lain/versions/${candidateVersion}/examples/hello.lain ~/hello.lain; { sleep 20; echo :quit; } | lain run ~/hello.lain > ~/output'")
+    machine.succeed("su - reader -c '${smoke}'")
     machine.succeed("grep -F \"let's all love lain\" /home/reader/output")
     machine.succeed("grep -E '^ \\[source:' /home/reader/output")
     machine.succeed("mkdir -p /tmp/bad-assets/v999.0.0")
