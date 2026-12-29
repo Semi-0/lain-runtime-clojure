@@ -136,20 +136,20 @@
                (fn [network input target]
                  (console-messages network input target identity))))
 
-(def toggle
+(def echo
   (operator/operator-closure
-   {:name 'console:toggle
+   {:name 'console:echo
     :static-installer
     (fn [network [message-id :as args] input]
       (when-not (= 1 (count args))
-        (throw (ex-info "console:toggle expects a message" {})))
+        (throw (ex-info "console:echo expects a message" {})))
       (let [out (ids/boundary-outbox-id)
             prepared (-> network (nb/ensure-cell input) (nb/ensure-cell out)
                          (event/mark-protocol-cell input))
             [id installed]
             ((prop/construct-propagator
-              (ids/stable-node-id :terminal/toggle input)
-              :terminal/toggle
+              (ids/stable-node-id :terminal/echo input)
+              :terminal/echo
               (fn [_ _ current]
                 (let [text (payload current message-id)]
                   (when-not (value/unusable? text)
@@ -189,5 +189,6 @@
                                             [(message target (drawing graph))])))))))]}))))}))
 
 (def bindings
-  [['time:in clock-operator] ['event:substitute substitute]
-   ['console:out console] ['console:toggle toggle] ['visualize visualize]])
+  [['time:in clock-operator] ['time:forever clock-operator]
+   ['event:substitute substitute] ['console:out console]
+   ['console:echo echo] ['visualize visualize]])
