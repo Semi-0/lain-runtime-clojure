@@ -1,0 +1,196 @@
+(ns propagators.runtime.operators.terminal
+  (:require [propagators.compiler.model.operator-value :as operator]
+            [propagators.compiler.operators.block-premise :as premise]
+            [propagators.infra.cells.value :as value]
+            [propagators.infra.datastructures.compound-object :as obj]
+            [propagators.infra.datastructures.event :as event]
+            [propagators.infra.datastructures.scope-source :as scope]
+            [propagators.infra.gur :as gur]
+            [propagators.compiler.compiler.basis :as basis]
+            [propagators.infra.network-patch :as patch]
+            [propagators.infra.message :refer [message]]
+            [propagators.infra.network :as net]
+            [propagators.infra.network-builder :as nb]
+            [propagators.infra.propagator :as prop]
+            [propagators.runtime.boundary :as boundary]
+            [propagators.runtime.ids :as ids]
+            [propagators.runtime.terminal-view :as view]))
+
+(defn- payload [network id]
+  (scope/unwrap (net/network-cell-strongest network id)))
+
+(defn- outbox [id request]
+  (message (ids/boundary-outbox-id)
+           (obj/compound-object {(ids/effect-slot-key id) request})))
+
+(defn- named-premises [network options-id]
+  (let [list-id (obj/existing-slot-cell-id network :premises options-id)]
+    (loop [id list-id, seen #{}, names []]
+      (cond
+        (nil? id) names
+        (contains? seen id) (throw (ex-info "Clock premise list is cyclic" {}))
+        (= :compiler-2/list-empty (payload network id)) names
+        :else
+        (let [head (obj/existing-slot-cell-id network :car id)
+              tail (obj/existing-slot-cell-id network :cdr id)]
+          (if (and head (keyword? (payload network head)) tail)
+            (recur tail (conj seen id) (conj names (payload network head)))
+            names))))))
+
+(defn- clock-message [network interval-id options-id target]
+  (let [interval (payload network interval-id)
+        options (when options-id (payload network options-id))]
+    (when (and (not (value/unusable? interval))
+               (or (nil? options-id) (not (value/unusable? options))))
+      (when-not (and (integer? interval) (<= 1 interval Long/MAX_VALUE))
+        (throw (ex-info "Clock interval must be a positive number of milliseconds" {})))
+      (let [label (when options-id (when-let [cell (obj/existing-slot-cell-id network :source options-id)]
+                                    (payload network cell)))
+            names (if options-id (named-premises network options-id) [])
+            id [:terminal/clock target]]
+        (when (and options-id label (not (keyword? label)))
+          (throw (ex-info "Clock options require a keyword source" {})))
+        (outbox id (update (boundary/clock-subscribe-request
+                            id target interval (premise/binding-contexts network target))
+                           :boundary/payload assoc
+                           :label label :premises names))))))
+
+(def clock-operator
+  (operator/operator-closure
+   {:name 'clock:make
+    :static-installer
+    (fn [network args target]
+      (when-not (<= 1 (count args) 2)
+        (throw (ex-info "clock:make expects milliseconds and optional clock options" {})))
+      (let [[interval options] args
+            out (ids/boundary-outbox-id)
+            network (-> network (nb/ensure-cell target) (event/mark-protocol-cell target))
+            [id installed] ((prop/construct-propagator
+                             (ids/stable-node-id :terminal/clock target)
+                             :terminal/clock
+                             (fn [_ _ n] (keep identity [(clock-message n interval options target)]))
+                             (vec args) [out])
+                            network)]
+        [installed [id] target]))}))
+
+(defn- chain-effects [context input stages output]
+  (loop [source input, todo (seq stages), effects []]
+    (if-let [stage (first todo)]
+      (let [next-todo (next todo)
+            target (if next-todo (ids/stable-node-id :terminal/pipe output (count todo)) output)]
+        (recur target next-todo
+               (conj effects (patch/declare-cell target)
+                     (gur/apply-closure-effect stage [context source] target))))
+      effects)))
+
+(defn- unary-stage [label messages]
+  (operator/propagator-operator
+   {:name label
+    :prepare-network (fn [network {:keys [out-id]}]
+                       (event/mark-protocol-cell network out-id))
+    :activate (fn [network inputs [target] _]
+                (messages network (first inputs) target))}))
+
+(defn- facts [network id]
+  (event/latest-facts (net/network-cell-content network id)))
+
+(def substitute
+  (operator/operator-closure
+   {:name 'event:substitute
+    :compiler-activate
+    (fn [_ network _ args out]
+      (when-not (= 1 (count args))
+        (throw (ex-info "event:substitute expects a value" {})))
+      (let [replacement (payload network (first args))]
+        (if (value/unusable? replacement)
+          {:messages []}
+          {:messages
+           [(message out
+                     (unary-stage
+                      'event:substitute
+                      (fn [n input target]
+                        (mapv (fn [fact]
+                                (message target
+                                         (event/event-fact
+                                          {:input-id target :source (event/source fact)
+                                           :timestamp (event/timestamp fact)
+                                           :source-state (event/source-state fact)
+                                           :value (when (event/active? fact) replacement)
+                                           :evidence (event/fact-evidence fact)})))
+                              (facts n input)))))]})))}))
+
+(def console
+  (unary-stage
+   'console:out
+   (fn [network input target]
+     (let [events (facts network input)
+           v (payload network input)
+           request (fn [source epoch content]
+                     (let [id [:terminal/console target source]]
+                       (outbox id {:boundary/effect true :boundary/id id
+                                   :boundary/port :terminal :boundary/kind :terminal/print
+                                   :boundary/payload content :boundary/epoch epoch})))]
+       (if (seq events)
+         (mapv #(request (event/source %) (event/timestamp %)
+                         {:source (event/source %) :value (event/event-value %)
+                          :active? (event/active? %)}) events)
+         (when-not (value/unusable? v)
+           [(request nil nil {:value v :active? true})]))))))
+
+(def pipe
+  (operator/operator-closure
+   {:name '|>
+    :compiler-activate
+    (fn [_ _ context [input & stages] output]
+      (when-not (and input (seq stages))
+        (throw (ex-info "|> expects input and at least one stage" {})))
+      {:effects (chain-effects context input stages output)})}))
+
+(def visualize
+  (operator/operator-closure
+   {:name 'visualize
+    :compiler-activate
+    (fn [_ network _ args out]
+      (when-not (<= (count args) 1)
+        (throw (ex-info "visualize takes optional layout options" {})))
+      (let [config (if-let [arg (first args)] (payload network arg) nil)]
+        (if (and (seq args) (value/unusable? config))
+          {:messages []}
+          {:messages [(message out
+                               (unary-stage
+                                'visualize
+                                (fn [n input target]
+                                  (let [graph (payload n input)]
+                                    (when (and (map? graph) (contains? graph :nodes))
+                                      [(message target {:terminal/graph graph
+                                                        :terminal/options (view/options config)})])))))]})))}))
+
+(def struct
+  (operator/operator-closure
+   {:name 'struct
+    :compiler-activate
+    (fn [_ network context args output]
+      (when (odd? (count args))
+        (throw (ex-info "struct expects key/value pairs" {})))
+      (let [slots (mapv (fn [[key endpoint]] [(payload network key) endpoint])
+                        (partition 2 args))]
+        (if (some (comp value/unusable? first) slots)
+          {:messages []}
+          (do
+            (when-not (and (every? (comp keyword? first) slots)
+                           (= (count slots) (count (set (map first slots)))))
+              (throw (ex-info "struct requires distinct keyword keys" {})))
+            (let [bindings (map (fn [[key endpoint]]
+                                  [key endpoint (ids/stable-node-id :terminal/slot output key)])
+                                slots)]
+              {:messages (into [(message output (obj/empty-accessor-network))]
+                               (map (fn [[key _ id]] (message id (basis/slot-accessor key))))
+                               bindings)
+               :effects (vec (mapcat (fn [[_ endpoint id]]
+                                       [(patch/declare-cell id)
+                                        (gur/apply-closure-effect id [context output] endpoint)])
+                                     bindings))})))))}))
+
+(def bindings
+  [['clock:make clock-operator] ['event:substitute substitute]
+   ['console:out console] ['|> pipe] ['visualize visualize] ['struct struct]])

@@ -65,7 +65,8 @@
     (fn [runtime-state]
       (if-let [subscription
                (get-in runtime-state [:clock/subscriptions subscription-id])]
-        (if (subscription-active? runtime-state subscription)
+        (if (and (not (:terminal/paused? runtime-state))
+                 (subscription-active? runtime-state subscription))
           (let [epoch (inc (long (get-in runtime-state
                                          [:clock/epochs (epoch-key subscription)]
                                          0)))]

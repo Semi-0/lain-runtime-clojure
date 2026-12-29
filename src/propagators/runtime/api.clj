@@ -2,7 +2,10 @@
   "Stable public runtime session and inspection entrypoints."
   (:require [propagators.runtime.session.commands :as commands]
             [propagators.runtime.session.program :as program]
+            [propagators.runtime.project :as project]
             [propagators.runtime.session.state :as state]))
+
+(def open-project project/open-project)
 
 (defn create-session
   [options]

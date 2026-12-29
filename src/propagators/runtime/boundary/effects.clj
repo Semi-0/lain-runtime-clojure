@@ -14,6 +14,8 @@
             [propagators.infra.datastructures.compound-object :as obj]
             [propagators.infra.message :refer [message]]
             [propagators.infra.network :as net]
+            [propagators.infra.network-builder :as nb]
+            [propagators.infra.datastructures.tms.distributed :as tms]
             [propagators.infra.semantic-trace :as semantic-trace]))
 
 (def boundary-outbox-id state/boundary-outbox-id)
@@ -293,22 +295,56 @@
           (update-in [:tui :effects] (fnil conj []) request))
       state)))
 
+(defn set-clock-premise [state name active?]
+  (let [cell (state/stable-node-id :terminal/premise name)
+        epoch (inc (get-in state [:terminal/premises name :epoch] -1))]
+    (-> state
+        (update :program/net #(-> % (nb/ensure-cell cell)
+                                 (nb/seed-cell cell (tms/distributed-premise-update name epoch active?))))
+        (assoc-in [:terminal/premises name] {:epoch epoch :active? active?}))))
+
+(defn- record-terminal-output [state request]
+  (let [id (:boundary/id request)
+        {:keys [source value active?]} (:boundary/payload request)
+        cursor [(:boundary/epoch request) value active?]
+        clock (some #(when (= source (:clock/source-id %)) %)
+                    (vals (:clock/subscriptions state)))]
+    (if-let [write-line (get-in state [:runtime/options :console-writer])]
+      (if (= cursor (get-in state [:terminal/printed id]))
+        state
+        (do
+          (when active?
+            (write-line {:value value :source (or (:clock/label clock) source)
+                         :premises (:clock/premises clock)}))
+          (assoc-in state [:terminal/printed id] cursor)))
+      state)))
+
 (defn record-clock-subscription
   [state request]
   (let [subscription-id (:boundary/id request)
         target-id (get-in request [:boundary/target :cell-id])
-        {:keys [interval-ms contexts]} (:boundary/payload request)
+        {:keys [interval-ms contexts label premises]} (:boundary/payload request)
         context (first contexts)
-        source-id (if context
+        source-id (if (= :terminal/clock (first subscription-id))
+                    subscription-id
+                    (if context
                     [:clock/source (:client/id context) (:block/id context)]
-                    [:clock/source target-id])]
+                    [:clock/source target-id]))
+        state (reduce (fn [s name]
+                        (if (contains? (:terminal/premises s) name) s
+                            (set-clock-premise s name true))) state premises)
+        contexts (into (vec contexts)
+                       (map (fn [name] {:premise/id name
+                                        :premise/state-cell (state/stable-node-id :terminal/premise name)}))
+                       premises)]
     (assoc-in state [:clock/subscriptions subscription-id]
               {:clock/id subscription-id
                :clock/source-id source-id
                :clock/target-id target-id
                :clock/interval-ms interval-ms
                :clock/contexts (vec contexts)
-               :clock/request request})))
+               :clock/request request
+               :clock/label label :clock/premises premises})))
 
 (defn graph-score
   [request]
@@ -327,6 +363,9 @@
     [(:boundary/port request)
      (:boundary/kind request)
      (:boundary/id request)]
+
+    [:terminal :terminal/print]
+    [(:boundary/id request)]
 
     [:clock :clock/subscribe]
     [(:boundary/port request)
@@ -415,6 +454,7 @@
                            [:xr :xr/widget-register] (record-widget-register s request)
                            [:tui :tui/write-block] (record-tui-write s request)
                            [:tui :tui/write-display] (record-tui-display s request)
+                           [:terminal :terminal/print] (record-terminal-output s request)
                            [:clock :clock/subscribe]
                            (record-clock-subscription s request)
                            [:inspection :inspection/profile-next-commit]

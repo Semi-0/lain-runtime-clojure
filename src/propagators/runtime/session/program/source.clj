@@ -4,7 +4,8 @@
             [clojure.string :as str]
             [clojure.walk :as walk]
             [propagators.runtime.session.block-model :as block-model]
-            [propagators.compiler.language.parser :as compiler-parser])
+            [propagators.compiler.language.parser :as compiler-parser]
+            [propagators.compiler.language.reader :as reader])
   (:import [java.io PushbackReader StringReader]))
 
 (def block-by-index block-model/block-by-index)
@@ -70,7 +71,7 @@
             (when-not (seq forms)
               (throw (ex-info "empty compiler-2 source" {:source source})))
             forms)
-          (recur (conj forms form)))))))
+          (recur (conj forms (reader/validate-source-form form))))))))
 
 (defn trace-form? [source]
   (try
