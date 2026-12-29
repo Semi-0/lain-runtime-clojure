@@ -70,3 +70,9 @@ To control the drawing, connect the tracer to a visualizer stage explicitly:
       (visualize (struct :layout :stress :stress-node-spacing 2.2))
       console:out))
 ```
+
+Use `trace:downstream-retained` for one downstream snapshot or
+`trace:downstream-live` to follow distinct snapshots in the running session.
+For example, `(|> (trace:downstream-live fast) (history 3) console:out)`
+records the three most recent arrivals. The history stage retains its own
+window for each use.

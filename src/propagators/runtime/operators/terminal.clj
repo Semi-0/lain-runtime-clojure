@@ -4,8 +4,8 @@
             [propagators.infra.cells.value :as value]
             [propagators.infra.datastructures.compound-object :as obj]
             [propagators.infra.datastructures.event :as event]
+            [propagators.infra.datastructures.reducer-cell :as reducer]
             [propagators.infra.datastructures.scope-source :as scope]
-            [propagators.infra.gur :as gur]
             [propagators.infra.message :refer [message]]
             [propagators.infra.network :as net]
             [propagators.infra.network-builder :as nb]
@@ -15,7 +15,8 @@
             [propagators.runtime.terminal-view :as view]))
 
 (defn- payload [network id]
-  (scope/unwrap (net/network-cell-strongest network id)))
+  (let [v (scope/unwrap (net/network-cell-strongest network id))]
+    (if (reducer/reduced-value? v) (reducer/reduced-result v) v)))
 
 (defn- outbox [id request]
   (message (ids/boundary-outbox-id)
@@ -70,16 +71,6 @@
                              (vec args) [out])
                             network)]
         [installed [id] target]))}))
-
-(defn- chain-effects [context input stages output]
-  (loop [source input, todo (seq stages), effects []]
-    (if-let [stage (first todo)]
-      (let [next-todo (next todo)
-            target (if next-todo (ids/stable-node-id :terminal/pipe output (count todo)) output)]
-        (recur target next-todo
-               (conj effects (gur/declare-cell target)
-                     (gur/apply-closure-effect stage [context source] target))))
-      effects)))
 
 (defn- unary-stage [label messages]
   (operator/propagator-operator
@@ -167,15 +158,6 @@
              prepared)]
         [installed [id] input]))}))
 
-(def pipe
-  (operator/operator-closure
-   {:name '|>
-    :compiler-activate
-    (fn [_ _ context [input & stages] output]
-      (when-not (and input (seq stages))
-        (throw (ex-info "|> expects input and at least one stage" {})))
-      {:effects (chain-effects context input stages output)})}))
-
 (def visualize
   (operator/operator-closure
    {:name 'visualize
@@ -206,61 +188,6 @@
                                           (when (and (map? graph) (contains? graph :nodes))
                                             [(message target (drawing graph))])))))))]}))))}))
 
-(def struct-operator
-  (operator/operator-closure
-   {:name 'struct
-    :static-installer
-    (fn [network args output]
-      (when (odd? (count args))
-        (throw (ex-info "struct expects key/value pairs" {})))
-      (let [slots (mapv (fn [[key endpoint]] [(payload network key) endpoint])
-                        (partition 2 args))]
-        (when-not (and (every? (comp keyword? first) slots)
-                       (= (count slots) (count (set (map first slots)))))
-          (throw (ex-info "struct requires distinct keyword keys" {})))
-        (let [[network props]
-              (reduce (fn [[current props] [key endpoint]]
-                        (let [[id next] ((obj/p:slot key endpoint output) current)]
-                          [next (conj props id)]))
-                      [(nb/seed-cell network output (obj/empty-accessor-network)) []]
-                      slots)]
-          [network props output])))}))
-
-(def compose-operator
-  (operator/operator-closure
-   {:name 'compose
-    :compiler-activate
-    (fn [_ _ _ args out]
-      (when-not (seq args)
-        (throw (ex-info "compose expects at least one stage" {})))
-      {:messages
-       [(message out
-                 (operator/operator-closure
-                  {:name 'compose
-                   :compiler-activate
-                   (fn [_ _ context [input :as inputs] target]
-                     (when-not (= 1 (count inputs))
-                       (throw (ex-info "A composed stage expects one input" {})))
-                     {:effects (chain-effects context input (reverse args) target)})}))]})}))
-
-(def slot-operator
-  (operator/operator-closure
-   {:name 'slot
-    :compiler-activate
-    (fn [_ network _ [key-id :as args] output]
-      (when-not (= 1 (count args))
-        (throw (ex-info "slot expects a key" {})))
-      (let [key (payload network key-id)]
-        (if (value/unusable? key)
-          {:messages []}
-          {:messages [(message output
-                               (operator/operator-closure
-                                {:name 'slot
-                                 :static-installer
-                                 (fn [n [source] target]
-                                   (let [[id props installed] (obj/install-slot-access n key source target)]
-                                     [installed props id]))}))]})))}))
-
 (def bindings
   [['clock:in clock-operator] ['event:substitute substitute]
-   ['console:out console] ['console:toggle toggle] ['|> pipe] ['visualize visualize] ['struct struct-operator] ['compose compose-operator] ['slot slot-operator]])
+   ['console:out console] ['console:toggle toggle] ['visualize visualize]])

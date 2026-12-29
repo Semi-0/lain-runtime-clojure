@@ -55,6 +55,35 @@
                                                          target-id
                                                          (program-epoch network))}))]))))
 
+(defn directional-observer [operator-name graph-id outbox-id direction retained?]
+  (operator-value/propagator-operator
+   {:name operator-name
+    :input-selector (fn [args _ _]
+                      (when-not (= 1 (count args))
+                        (throw (ex-info "A directional trace expects one root" {:operator operator-name})))
+                      [(first args) graph-id])
+    :activate (fn [network [source-id graph-id] [out] _]
+                (let [graph (net/network-cell-strongest network graph-id)
+                      source (net/network-cell-strongest network source-id)
+                      request (trace-request-source source-id source direction)
+                      id [:trace/observe out]]
+                  (when-not (value/unusable? graph)
+                    [(message outbox-id
+                              (obj/compound-object
+                               {(effect-slot-key id)
+                                (update (boundary/xr-trace-subscribe-request
+                                         id request out (program-epoch network))
+                                        :boundary/payload assoc
+                                        :retained? retained? :changes-only? true)}))])))}))
+
+(defn directional-bindings [graph-id outbox-id]
+  (mapv (fn [[sym direction retained?]]
+          [sym (directional-observer sym graph-id outbox-id direction retained?)])
+        [['trace:upstream :upstream true]
+         ['trace:downstream :downstream true]
+         ['trace:downstream-retained :downstream true]
+         ['trace:downstream-live :downstream false]]))
+
 (defn trace-operator [graph-id outbox-id]
   (operator-value/operator-closure
    {:name 'trace

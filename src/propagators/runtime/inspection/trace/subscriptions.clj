@@ -51,6 +51,9 @@
       (stale-result? state subscription-id epoch)
       (update state :trace/stale-results (fnil inc 0))
 
+      (and (:changes-only? subscription) (unchanged-result? state subscription-id graph))
+      (assoc-in state [:trace/results subscription-id :epoch] epoch)
+
       :else
       (let [trace-update (result-event subscription-id
                                        (:target-id subscription)
@@ -97,7 +100,9 @@
   [state subscription]
   (let [epoch (runtime-epoch state)
         scheduled (long (or (:scheduled-epoch subscription) Long/MIN_VALUE))]
-    (< scheduled epoch)))
+    (and (< scheduled epoch)
+         (or (not (:retained? subscription))
+             (nil? (:scheduled-epoch subscription))))))
 
 (defn- mark-scheduled
   [state subscription]

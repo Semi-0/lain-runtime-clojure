@@ -248,15 +248,19 @@
 
 (defn record-trace-subscription
   [state boundary-request]
-  (let [{trace-request :request target-id :target-id}
-        (:boundary/payload boundary-request)
-        subscription-id (:boundary/id boundary-request)]
-    (assoc-in state
-              [:trace/subscriptions subscription-id]
-              {:id subscription-id
-               :request trace-request
-               :target-id target-id
-               :created-epoch (:boundary/epoch boundary-request)})))
+  (let [{trace-request :request target-id :target-id
+         :keys [retained? changes-only?]} (:boundary/payload boundary-request)
+        subscription-id (:boundary/id boundary-request)
+        previous (get-in state [:trace/subscriptions subscription-id])]
+    (if (and changes-only? (= trace-request (:request previous)))
+      state
+      (assoc-in state [:trace/subscriptions subscription-id]
+                {:id subscription-id
+                 :request trace-request
+                 :target-id target-id
+                 :retained? retained?
+                 :changes-only? changes-only?
+                 :created-epoch (:boundary/epoch boundary-request)}))))
 
 (defn record-tui-write
   [state request]

@@ -43,3 +43,21 @@
                     console:out))")
     (is (some #(= 2.2 (get-in % [:value :terminal/options :stress-node-spacing]))
               @output))))
+
+(deftest bounded-history-keeps-distinct-repeated-ticks
+  (let [output (atom [])
+        session (project/open-project {:file "examples/hello.lain"
+                                       :console-writer #(swap! output conj %)})
+        source (first (keys (:clock/subscriptions @session)))]
+    (loader/load-source! session "(|> (clock:in) (event:substitute 7) (history 2) console:out)")
+    (let [history-source (first (remove #{source} (keys (:clock/subscriptions @session))))]
+      (dotimes [_ 3] (clock/tick-clock! session history-source (constantly 1000)))
+      (is (= [[7] [7 7]] (mapv :value @output))))))
+
+(deftest retained-and-live-traces-use-native-subscriptions
+  (let [session (project/open-project {:file "examples/clocks.lain"})]
+    (loader/load-source! session "(define retained (trace:downstream-retained fast))
+                                  (define live (trace:downstream-live slow))")
+    (let [traces (filter (comp :changes-only? val) (:trace/subscriptions @session))]
+      (is (= #{true false} (set (map (comp :retained? val) traces))))
+      (is (every? #(= :downstream (get-in (val %) [:request :direction])) traces)))))

@@ -61,20 +61,27 @@
   ([session subscription-id]
    (tick-clock! session subscription-id #(System/currentTimeMillis)))
   ([session subscription-id now]
-   (state/mutate-session!
-    session
-    (fn [runtime-state]
-      (if-let [subscription
-               (get-in runtime-state [:clock/subscriptions subscription-id])]
-        (if (and (not (:terminal/paused? runtime-state))
-                 (subscription-active? runtime-state subscription))
-          (let [epoch (inc (long (get-in runtime-state
-                                         [:clock/epochs (epoch-key subscription)]
-                                         0)))]
-            (apply-clock-update runtime-state subscription
-                                (clock-update subscription epoch (long (now)))))
-          runtime-state)
-        runtime-state)))))
+   (let [ticked? (volatile! false)
+         result
+         (state/mutate-session!
+          session
+          (fn [runtime-state]
+            (if-let [subscription (get-in runtime-state [:clock/subscriptions subscription-id])]
+              (if (and (not (:terminal/paused? runtime-state))
+                       (subscription-active? runtime-state subscription))
+                (let [epoch (inc (long (get-in runtime-state
+                                               [:clock/epochs (epoch-key subscription)]
+                                               0)))
+                      updated (apply-clock-update runtime-state subscription
+                                                  (clock-update subscription epoch (long (now))))]
+                  (vreset! ticked? true)
+                  updated)
+                runtime-state)
+              runtime-state)))]
+     (when @ticked?
+       (when-let [refresh (get-in result [:runtime/options :refresh-clock-traces])]
+         (refresh session)))
+     result)))
 
 (defn- start-runner
   [session subscription]

@@ -5,6 +5,7 @@
             [propagators.runtime.boundary.effects :as effects]
             [propagators.runtime.ids :as ids]
             [propagators.runtime.operators.terminal :as terminal]
+            [propagators.runtime.operators.combinators :as combinators]
             [propagators.runtime.session.extension :as extension]
             [propagators.runtime.session.environment-io :as environment-io]
             [propagators.runtime.session.file-loader :as loader]
@@ -71,9 +72,10 @@
 
 (defn open-project [{:keys [file console-writer]}]
   (let [entry (.getCanonicalFile (io/file file))
-        session (runtime/new-session {:console-writer console-writer})]
+        session (runtime/new-session {:console-writer console-writer
+                                     :refresh-clock-traces runtime/schedule-trace-refreshes!})]
     (runtime/install-session-extension!
-     session (extension/extension-bundle {:id :lain/terminal :bindings terminal/bindings :effects []})
+     session (extension/extension-bundle {:id :lain/terminal :bindings (into terminal/bindings combinators/bindings) :effects []})
      {:outbox-id (ids/boundary-outbox-id)})
     (swap! session assoc :terminal/root (.getParentFile entry))
     (loader/load-source! session (slurp (io/resource "propagators/runtime/terminal.lain")))

@@ -4,6 +4,7 @@
             [propagators.runtime.boundary :as boundary]
             [propagators.runtime.boundary.effects :as effects]
             [propagators.runtime.operators :as runtime-ops]
+            [propagators.runtime.operators.trace :as trace-ops]
             [propagators.runtime.session.extension :as extension]
             [propagators.runtime.session.program.source :as source]
             [propagators.runtime.session.state :as state]
@@ -288,7 +289,8 @@
 
 (defn- static-runtime-bindings
   [runtime-state graph-id]
-  (into (core-runtime-bindings graph-id)
+  (into (into (core-runtime-bindings graph-id)
+              (trace-ops/directional-bindings graph-id (boundary-outbox-id)))
         (external-runtime-bindings runtime-state graph-id)))
 
 (defn- dynamic-runtime-bindings
