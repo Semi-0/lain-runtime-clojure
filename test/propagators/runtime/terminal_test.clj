@@ -11,7 +11,8 @@
     (is (some? source))
     (clock/tick-clock! session source (constantly 1000))
     (clock/tick-clock! session source (constantly 2000))
-    (is (= ["let's all love lain" "let's all love lain"] (mapv :value @output)))))
+    (is (= ["let's all love lain" "let's all love lain"] (mapv :value @output)))
+    (is (= [[:clock-1-enabled] [:clock-1-enabled]] (mapv :premises @output)))))
 
 (deftest clock-premises-are-independent
   (let [output (atom [])

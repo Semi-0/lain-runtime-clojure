@@ -305,17 +305,15 @@
 
 (defn- record-terminal-output [state request]
   (let [id (:boundary/id request)
-        {:keys [source value active?]} (:boundary/payload request)
-        cursor [(when source (:boundary/epoch request)) value active?]
-        clock (some #(when (= source (:clock/source-id %)) %)
-                    (vals (:clock/subscriptions state)))]
+        {:keys [source value active? premises label]} (:boundary/payload request)
+        cursor [(when source (:boundary/epoch request)) value active? premises]]
     (if-let [write-line (get-in state [:runtime/options :console-writer])]
       (if (= cursor (get-in state [:terminal/printed id]))
         state
         (do
           (when active?
-            (write-line {:value value :source (or (:clock/label clock) source)
-                         :premises (:clock/premises clock)}))
+            (write-line {:value value :source (or label source)
+                         :premises premises}))
           (assoc-in state [:terminal/printed id] cursor)))
       state)))
 
@@ -324,7 +322,15 @@
   (let [subscription-id (:boundary/id request)
         target-id (get-in request [:boundary/target :cell-id])
         {:keys [interval-ms contexts label premises]} (:boundary/payload request)
-        source-id subscription-id
+        subscriptions (:clock/subscriptions state)
+        existing (get subscriptions subscription-id)
+        used (set (map :clock/label (vals (dissoc subscriptions subscription-id))))
+        label (or label (:clock/label existing)
+                  (first (remove used (map #(keyword (str "clock-" %)) (iterate inc 1)))))
+        _ (when (contains? used label)
+            (throw (ex-info "Clock labels must be distinct" {:label label})))
+        default-premise (keyword (namespace label) (str (name label) "-enabled"))
+        premises (vec (distinct (cons default-premise premises)))
         state (reduce (fn [s name]
                         (if (contains? (:terminal/premises s) name) s
                             (set-clock-premise s name true))) state premises)
@@ -334,7 +340,7 @@
                        premises)]
     (assoc-in state [:clock/subscriptions subscription-id]
               {:clock/id subscription-id
-               :clock/source-id source-id
+               :clock/source-id subscription-id
                :clock/target-id target-id
                :clock/interval-ms interval-ms
                :clock/contexts (vec contexts)

@@ -25,20 +25,21 @@
     (or (empty? contexts)
         (every? #(context-active? (:program/net runtime-state) %) contexts))))
 
-(defn clock-update
-  [subscription epoch wallclock-ms]
-  (event/active-event (:clock/target-id subscription)
-                      (or (:clock/source-id subscription)
-                          (:clock/id subscription))
-                      epoch
-                      wallclock-ms))
+(defn- clock-fact [subscription epoch fields]
+  (let [target (:clock/target-id subscription)
+        source (or (:clock/source-id subscription) (:clock/id subscription))
+        evidence {:input-id target :source source :timestamp epoch
+                  :clock/label (:clock/label subscription)
+                  :clock/premises (:clock/premises subscription)}]
+    (event/event-fact (merge {:input-id target :source source :timestamp epoch
+                              :evidence #{evidence}}
+                             fields))))
 
-(defn clock-retraction
-  [subscription epoch]
-  (event/retraction-event (:clock/target-id subscription)
-                          (or (:clock/source-id subscription)
-                              (:clock/id subscription))
-                          epoch))
+(defn clock-update [subscription epoch wallclock-ms]
+  (clock-fact subscription epoch {:value wallclock-ms}))
+
+(defn clock-retraction [subscription epoch]
+  (clock-fact subscription epoch {:source-state event/retracted-state}))
 
 (defn- epoch-key
   [subscription]

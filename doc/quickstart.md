@@ -23,7 +23,9 @@ Save this as `hello.lain` and run `lain run hello.lain`.
     console:out)
 ```
 
-Use `:pause`, `:resume`, and `:quit` in the same terminal. Open the two-clock example to try `:retract fast-enabled` and `:assert fast-enabled`. Each message is followed by its indented dependency line.
+Use `:pause`, `:resume`, and `:quit` in the same terminal. Open the two-clock example to try `:retract fast-enabled` and `:assert fast-enabled`. Each message is followed by its indented dependency line. An unnamed clock
+gets its own active premise, such as `clock-1-enabled`. Retract it with
+`:retract clock-1-enabled` to stop that clock independently.
 
 Continue with the [layered tutorial](tutorial.md). To install another preview version, run `lain update VERSION`.
 

@@ -129,9 +129,15 @@
                                    :boundary/port :terminal :boundary/kind :terminal/print
                                    :boundary/payload content :boundary/epoch epoch})))]
        (if (seq events)
-         (mapv #(request (event/source %) (event/timestamp %)
-                         {:source (event/source %) :value (event/event-value %)
-                          :active? (event/active? %)}) events)
+         (mapv (fn [fact]
+                 (let [evidence (event/fact-evidence fact)]
+                   (request (event/source fact) (event/timestamp fact)
+                            {:source (event/source fact)
+                             :label (some :clock/label evidence)
+                             :premises (vec (distinct (mapcat :clock/premises evidence)))
+                             :value (event/event-value fact)
+                             :active? (event/active? fact)})))
+               events)
          (when-not (value/unusable? v)
            [(request nil (or (:runtime/commit-tick (net/net-dict-or-empty network)) 0) {:value v :active? true})]))))))
 
