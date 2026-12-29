@@ -30,11 +30,11 @@
      :options (or opts {})}))
 
 (defn export-topology! [file graph]
-  (Files/writeString (.toPath (io/file file))
-                     (str (pr-str (graph-data graph {})) "\n")
-                     StandardCharsets/UTF_8
-                     (into-array OpenOption [StandardOpenOption/CREATE_NEW
-                                             StandardOpenOption/WRITE]))
+  (let [data (str (pr-str (graph-data graph {})) "\n")]
+    (Files/write (.toPath (io/file file))
+                 (.getBytes data StandardCharsets/UTF_8)
+                 (into-array OpenOption [StandardOpenOption/CREATE_NEW
+                                         StandardOpenOption/WRITE])))
   nil)
 
 (defn- renderer-program []
