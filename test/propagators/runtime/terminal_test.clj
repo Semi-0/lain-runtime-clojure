@@ -61,3 +61,11 @@
     (let [traces (filter (comp :changes-only? val) (:trace/subscriptions @session))]
       (is (= #{true false} (set (map (comp :retained? val) traces))))
       (is (every? #(= :downstream (get-in (val %) [:request :direction])) traces)))))
+
+(deftest native-combinators-connect-and-filter
+  (let [output (atom [])
+        session (project/open-project {:file "examples/hello.lain"
+                                       :console-writer #(swap! output conj %)})]
+    (loader/load-source! session "(|> (|> 7) (compose) (switch (network [x] true)) console:out)
+                                  (|> 8 (switch (network [x] false)) console:out)")
+    (is (= [7] (mapv :value @output)))))

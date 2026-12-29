@@ -18,23 +18,34 @@
   (let [v (scope/unwrap (net/network-cell-strongest network id))]
     (if (reducer/reduced-value? v) (reducer/reduced-result v) v)))
 
+(defn- connection-effect [source target]
+  (gur/declare-prop
+   (ids/stable-node-id :pipe/connection source target)
+   [source] [target]
+   (fn [_ _ network]
+     (let [content (net/network-cell-content network source)]
+       (when-not (value/nothing? content)
+         [(message target content)])))))
+
 (defn- chain-effects [context input stages output]
-  (loop [source input, todo (seq stages), effects []]
-    (if-let [stage (first todo)]
-      (let [next-todo (next todo)
-            target (if next-todo (ids/stable-node-id :terminal/pipe output (count todo)) output)]
-        (recur target next-todo
-               (conj effects (gur/declare-cell target)
-                     (gur/apply-closure-effect stage [context source] target))))
-      effects)))
+  (if (seq stages)
+    (loop [source input, todo (seq stages), effects []]
+      (let [stage (first todo)
+            next-todo (next todo)
+            target (if next-todo (ids/stable-node-id :terminal/pipe output (count todo)) output)
+            effects (conj effects (gur/declare-cell target)
+                          (gur/apply-closure-effect stage [context source] target))]
+        (if next-todo (recur target next-todo effects) effects)))
+    (if (= input output) []
+        [(connection-effect input output) (connection-effect output input)])))
 
 (def pipe
   (operator/operator-closure
    {:name '|>
     :compiler-activate
     (fn [_ _ context [input & stages] output]
-      (when-not (and input (seq stages))
-        (throw (ex-info "|> expects input and at least one stage" {})))
+      (when-not input
+        (throw (ex-info "|> expects an input" {})))
       {:effects (chain-effects context input stages output)})}))
 
 (def struct-operator
@@ -62,8 +73,6 @@
    {:name 'compose
     :compiler-activate
     (fn [_ _ _ args out]
-      (when-not (seq args)
-        (throw (ex-info "compose expects at least one stage" {})))
       {:messages
        [(message out
                  (operator/operator-closure
