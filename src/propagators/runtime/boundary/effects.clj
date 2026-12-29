@@ -369,6 +369,9 @@
      (:boundary/kind request)
      (:boundary/id request)]
 
+    [:xr :xr/trace-subscribe]
+    [(:boundary/port request) (:boundary/kind request) (:boundary/id request)]
+
     [:terminal :terminal/print]
     [(:boundary/id request)]
 
@@ -425,7 +428,8 @@
       usable
       usable
 
-      (= :terminal (:boundary/port request))
+      (or (= :terminal (:boundary/port request))
+          (= [:xr :xr/trace-subscribe] [(:boundary/port request) (:boundary/kind request)]))
       (if (> (or (:boundary/epoch request) 0) (or (:boundary/epoch old) 0))
         request old)
 

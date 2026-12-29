@@ -57,7 +57,7 @@
 (deftest retained-and-live-traces-use-native-subscriptions
   (let [session (project/open-project {:file "examples/clocks.lain"})]
     (loader/load-source! session "(define retained (trace:downstream-retained fast))
-                                  (define live (trace:downstream-live slow))")
+                                  (define live (trace:observe-live slow :downstream))")
     (let [traces (filter (comp :changes-only? val) (:trace/subscriptions @session))]
       (is (= #{true false} (set (map (comp :retained? val) traces))))
       (is (every? #(= :downstream (get-in (val %) [:request :direction])) traces)))))

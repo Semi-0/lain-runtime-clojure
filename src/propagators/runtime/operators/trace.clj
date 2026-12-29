@@ -59,22 +59,30 @@
   (operator-value/propagator-operator
    {:name operator-name
     :input-selector (fn [args _ _]
-                      (when-not (= 1 (count args))
-                        (throw (ex-info "A directional trace expects one root" {:operator operator-name})))
-                      [(first args) graph-id])
-    :activate (fn [network [source-id graph-id] [out] _]
-                (let [graph (net/network-cell-strongest network graph-id)
+                      (when-not (= (if direction 1 2) (count args))
+                        (throw (ex-info "A trace expects a root and a direction when unconfigured"
+                                        {:operator operator-name})))
+                      (conj (vec args) graph-id))
+    :activate (fn [network inputs [out] _]
+                (let [source-id (first inputs)
+                      graph (net/network-cell-strongest network (peek inputs))
                       source (net/network-cell-strongest network source-id)
-                      request (trace-request-source source-id source direction)
-                      id [:trace/observe out]]
-                  (when-not (value/unusable? graph)
-                    [(message outbox-id
-                              (obj/compound-object
-                               {(effect-slot-key id)
-                                (update (boundary/xr-trace-subscribe-request
-                                         id request out (program-epoch network))
-                                        :boundary/payload assoc
-                                        :retained? retained? :changes-only? true)}))])))}))
+                      direction (or direction (net/network-cell-strongest network (second inputs)))]
+                  (when (and (not (value/unusable? graph))
+                             (not (value/unusable? direction)))
+                    (when-not (#{:upstream :downstream :both} direction)
+                      (throw (ex-info "Unknown trace direction" {:direction direction})))
+                    (let [request (trace-request-source source-id source direction)
+                          id [:trace/observe out]
+                          epoch (max (program-epoch network)
+                                     (or (:runtime/commit-tick (net/net-dict-or-empty network)) 0))]
+                      [(message outbox-id
+                                (obj/compound-object
+                                 {(effect-slot-key [id epoch])
+                                  (update (boundary/xr-trace-subscribe-request
+                                           id request out epoch)
+                                          :boundary/payload assoc
+                                          :retained? retained? :changes-only? true)}))]))))}))
 
 (defn directional-bindings [graph-id outbox-id]
   (mapv (fn [[sym direction retained?]]
@@ -82,7 +90,9 @@
         [['trace:upstream :upstream true]
          ['trace:downstream :downstream true]
          ['trace:downstream-retained :downstream true]
-         ['trace:downstream-live :downstream false]]))
+         ['trace:downstream-live :downstream false]
+         ['trace:observe-live nil false]
+         ['trace:observe-retained nil true]]))
 
 (defn trace-operator [graph-id outbox-id]
   (operator-value/operator-closure
