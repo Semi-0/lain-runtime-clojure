@@ -31,7 +31,7 @@ if [[ ! -x "$target/lain" ]]; then
     printf '%s  %s\n' "$digest" "$stage/$asset" | sha256sum --check --status
     mkdir "$stage/install"
     tar -xzf "$stage/$asset" --no-same-owner --no-same-permissions -C "$stage/install"
-    [[ $("$stage/install/lain" --version) == "$version" ]]
+    [[ $("$stage/install/lain" --self-check) == "$version" ]]
     mv -T -- "$stage/install" "$target"
 fi
 [[ $("$target/lain" --version) == "$version" ]]

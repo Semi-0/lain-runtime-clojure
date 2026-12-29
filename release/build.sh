@@ -25,7 +25,7 @@ cp -R examples doc "$stage/"
 cp README.md LICENSE THIRD_PARTY_NOTICES.md "$stage/"
 printf '%s\n' "$version" > "$stage/VERSION"
 { git rev-parse HEAD; cat deps.edn; cat "$stage/jre/release"; } > "$stage/BUILD-INFO"
-[[ $("$stage/lain" --version) == "$version" ]]
+[[ $("$stage/lain" --self-check) == "$version" ]]
 asset="lain-$version-linux-$arch.tar.gz"
 tar -czf "$out/$version/$asset" -C "$stage" .
 (cd "$out/$version"; sha256sum "$asset" > "$asset.sha256")
