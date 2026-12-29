@@ -32,7 +32,7 @@ pkgs.testers.runNixOSTest {
     machine.succeed("grep -F \"let's all love lain\" /home/reader/output")
     machine.succeed("grep -E '^ \\[source:' /home/reader/output")
     machine.succeed("mkdir -p /tmp/bad-assets/v999.0.0")
-    machine.succeed("""arch=$(uname -m); asset=/tmp/bad-assets/v999.0.0/lain-v999.0.0-linux-$arch.tar.gz; cp ${assets}/${candidateVersion}/lain-${candidateVersion}-linux-$arch.tar.gz "$asset"; sha256sum "$asset" > "$asset.sha256"; echo corrupt >> "$asset"""")
+    machine.succeed("arch=$(uname -m); asset=/tmp/bad-assets/v999.0.0/lain-v999.0.0-linux-$arch.tar.gz; cp ${assets}/${candidateVersion}/lain-${candidateVersion}-linux-$arch.tar.gz \"$asset\"; sha256sum \"$asset\" > \"$asset.sha256\"; echo corrupt >> \"$asset\"")
     machine.fail("su - reader -c 'export LAIN_RELEASE_BASE=file:///tmp/bad-assets; lain update v999.0.0'")
     machine.succeed("su - reader -c 'lain --version' | grep -Fx ${pkgs.lib.escapeShellArg candidateVersion}")
   '';
