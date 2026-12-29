@@ -1,17 +1,9 @@
 (ns propagators.runtime.terminal-view
-  (:require [propagators.infra.datastructures.compound-object :as obj]
-            [propagators.infra.cells.value :as value]
-            [propagators.tui.graph.vijual :as vijual]))
+  (:require [propagators.tui.graph.vijual :as vijual]))
 
 (def defaults
   {:stress-node-spacing 1.7 :stress-iterations 200 :stress-refine-iterations 200
    :routing :shortest-path :arrow-position :end})
-
-(defn options [input]
-  (into {} (keep (fn [key]
-                   (let [v (obj/slot-value input key)]
-                     (when-not (value/unusable? v) [key v]))))
-        (conj (vec (keys defaults)) :layout)))
 
 (defn draw [graph opts]
   (let [nodes (:nodes graph)

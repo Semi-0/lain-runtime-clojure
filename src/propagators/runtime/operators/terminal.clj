@@ -157,17 +157,24 @@
     (fn [_ network _ args out]
       (when-not (<= (count args) 1)
         (throw (ex-info "visualize takes optional layout options" {})))
-      (let [config (if-let [arg (first args)] (payload network arg) nil)]
-        (if (and (seq args) (value/unusable? config))
+      (let [arg (first args)
+            config (when arg (payload network arg))]
+        (if (and arg (value/unusable? config))
           {:messages []}
-          {:messages [(message out
-                               (unary-stage
-                                'visualize
-                                (fn [n input target]
-                                  (let [graph (payload n input)]
-                                    (when (and (map? graph) (contains? graph :nodes))
-                                      [(message target {:terminal/graph graph
-                                                        :terminal/options (view/options config)})])))))]})))}))
+          (let [opts (into {}
+                           (keep (fn [key]
+                                   (when-let [id (and arg (obj/existing-slot-cell-id network key arg))]
+                                     (let [v (payload network id)]
+                                       (when-not (value/unusable? v) [key v])))))
+                           (conj (vec (keys view/defaults)) :layout))]
+            {:messages [(message out
+                                 (unary-stage
+                                  'visualize
+                                  (fn [n input target]
+                                    (let [graph (payload n input)]
+                                      (when (and (map? graph) (contains? graph :nodes))
+                                        [(message target {:terminal/graph graph
+                                                          :terminal/options opts})])))))]}))))}))
 
 (def struct-operator
   (operator/operator-closure

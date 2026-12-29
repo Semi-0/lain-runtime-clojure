@@ -53,3 +53,13 @@ bundle whose bindings are ordinary compiler operators.
 Add the manifest entry while Lain is running and type `:extend`. The current
 clock session keeps running. After starting a project that uses the new
 primitive, `(|> (demo:greeting) console:out)` prints its value.
+
+To control the drawing, connect the tracer to a visualizer stage explicitly:
+
+```clojure
+(let-cell [graph]
+  (trace fast :both graph)
+  (|> graph
+      (visualize (struct :layout :stress :stress-node-spacing 2.2))
+      console:out))
+```
