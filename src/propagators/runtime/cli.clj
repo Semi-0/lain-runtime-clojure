@@ -29,6 +29,13 @@
                                                       (runtime/semantic-trace @session {:label arg :direction :both})
                                                       (:graph @session))}}) nil)
       ":calls" (do (emit {:value {:terminal/graph (api/inspect session {:kind :call-graph :name arg})}}) nil)
+      ":replay" (let [[name index & extra] (str/split (or arg "") #"\s+")
+                      index (when index (parse-long index))]
+                  (when (or (str/blank? name) (not (nat-int? index)) (seq extra))
+                    (throw (ex-info "Usage: :replay NAME INDEX" {})))
+                  (emit {:value {:terminal/graph (api/inspect session {:kind :trace-frame
+                                                                      :name name :index index})}})
+                  nil)
       ":undefined" (api/inspect session {:kind :unresolved-operators})
       (throw (ex-info "Unknown terminal command" {:command op})))))
 

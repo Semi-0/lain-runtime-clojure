@@ -73,6 +73,12 @@ To control the drawing, connect the tracer to a visualizer stage explicitly:
 
 Use `trace:downstream-retained` for one downstream snapshot or
 `trace:downstream-live` to follow distinct snapshots in the running session.
-For example, `(|> (trace:downstream-live fast) (history 3) console:out)`
-records the three most recent arrivals. The history stage retains its own
-window for each use.
+Record the three most recent snapshots in a named history cell.
+
+```clojure
+(define frames (|> (trace:downstream-live fast) (history 3)))
+```
+
+In the running terminal, enter `:replay frames 0` to draw the oldest retained
+snapshot. The index starts at zero within the current window. Replay draws
+the captured graph without resampling the live network.

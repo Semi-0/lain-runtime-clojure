@@ -57,6 +57,7 @@
     (case (:kind request)
       :semantic-graph (stable-graph (:graph (state/require-state @session)))
       :call-graph (operators/call-graph @session (:name request))
+      :trace-frame (operators/trace-frame @session (:name request) (:index request))
       :unresolved-operators (operators/unresolved @session)
       (if (keyword? (:op request))
         (dispatch-command session request)

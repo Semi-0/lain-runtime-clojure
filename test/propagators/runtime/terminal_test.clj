@@ -1,5 +1,7 @@
 (ns propagators.runtime.terminal-test
   (:require [clojure.test :refer [deftest is]]
+            [propagators.runtime :as runtime]
+            [propagators.runtime.api :as api]
             [propagators.runtime.project :as project]
             [propagators.runtime.session.file-loader :as loader]
             [propagators.runtime.session.clock :as clock]))
@@ -61,6 +63,19 @@
     (let [traces (filter (comp :changes-only? val) (:trace/subscriptions @session))]
       (is (= #{true false} (set (map (comp :retained? val) traces))))
       (is (every? #(= :downstream (get-in (val %) [:request :direction])) traces)))))
+
+(deftest replay-reads-a-retained-trace-frame
+  (let [session (project/open-project {:file "examples/clocks.lain"})]
+    (loader/load-source! session "(define frames (|> (trace:downstream-retained fast) (history 3)))")
+    (runtime/refresh-trace-subscriptions! session)
+    (let [request {:kind :trace-frame :name "frames" :index 0}
+          frame (api/inspect session request)
+          source (first (keys (:clock/subscriptions @session)))]
+      (is (seq (:nodes frame)))
+      (clock/tick-clock! session source)
+      (is (= frame (api/inspect session request)))
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"No graph"
+                            (api/inspect session (assoc request :index 1)))))))
 
 (deftest native-combinators-connect-and-filter
   (let [output (atom [])
