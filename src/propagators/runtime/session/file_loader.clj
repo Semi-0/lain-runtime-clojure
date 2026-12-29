@@ -123,7 +123,7 @@
   ([file opts]
    (load-server-instance-from-file file opts)))
 
-(defn- stop-session-resources!
+(defn stop-session-resources!
   [session]
   (runtime/stop-clocks! session)
   (doseq [{:keys [stop]} (vals (:traces @session))]

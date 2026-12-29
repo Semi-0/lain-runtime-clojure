@@ -79,7 +79,7 @@
                 runtime-state)
               runtime-state)))]
      (when @ticked?
-       (when-let [refresh (get-in result [:runtime/options :refresh-clock-traces])]
+       (when-let [refresh (get-in result [:runtime/options :after-clock-update])]
          (refresh session)))
      result)))
 

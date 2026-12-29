@@ -61,7 +61,7 @@
 
 (defn- submit-input! [session input]
   (try
-    (runtime/extend-source! session {:source input :client-id "repl"})
+    (project/submit-source! session {:source input :client-id "repl"})
     (catch RuntimeException error
       (let [message (or (ex-message error) "")]
         (cond
@@ -81,15 +81,12 @@
     (if (= :incomplete submitted)
       :incomplete
       (let [{:keys [blocks error]} submitted]
-        (when (seq blocks)
-          (runtime/refresh-trace-subscriptions! session)
-          (runtime/schedule-clock-subscriptions! session)
-          (let [state @session]
-            (doseq [{:keys [client-id index source]} blocks
-                    :when (not (source/top-level-declaration? source))]
-              (let [compiled (get-in state [:program/results [client-id index] :compiled])
-                    result (program/compiled-result-value compiled (:program/net state))]
-                (write-output! *out* (str (result-text result) "\n"))))))
+        (let [state @session]
+          (doseq [{:keys [client-id index source]} blocks
+                  :when (not (source/top-level-declaration? source))]
+            (let [compiled (get-in state [:program/results [client-id index] :compiled])
+                  result (program/compiled-result-value compiled (:program/net state))]
+              (write-output! *out* (str (result-text result) "\n")))))
         (when error {:error (:message error)})))))
 
 (defn- run-project [file repl?]
@@ -97,7 +94,7 @@
         session (project/open-project {:file file :console-writer emit})
         prompt? (and repl? (System/console))]
     (try
-      (runtime/schedule-clock-subscriptions! session)
+      (project/start! session)
       (loop [pending nil]
         (when prompt?
           (write-output! *out* (if pending "...> " "lain> ")))
@@ -113,7 +110,7 @@
               (= :incomplete result) (recur input)
               :else (do (when result (binding [*out* *err*] (prn result))) (recur nil))))
           (when pending (binding [*out* *err*] (prn {:error "Incomplete Lain form"})))))
-      (finally (runtime/stop-clocks! session)))))
+      (finally (project/close! session)))))
 
 (def ^:private usage "lain | lain repl [FILE] | lain run FILE | lain --version | lain update VERSION")
 

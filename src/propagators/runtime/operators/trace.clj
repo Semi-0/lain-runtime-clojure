@@ -29,7 +29,7 @@
     (message outbox-id
              (obj/compound-object
               {(effect-slot-key [id epoch])
-               (update (boundary/xr-trace-subscribe-request id request out epoch)
+               (update (boundary/trace-subscribe-request id request out epoch)
                        :boundary/payload assoc
                        :retained? retained? :changes-only? true)}))))
 
@@ -65,10 +65,10 @@
         [(message outbox-id
                   (obj/compound-object
                    {(effect-slot-key effect-id)
-                    (boundary/xr-trace-subscribe-request effect-id
-                                                         request
-                                                         target-id
-                                                         (program-epoch network))}))]))))
+                    (boundary/trace-subscribe-request effect-id
+                                                      request
+                                                      target-id
+                                                      (program-epoch network))}))]))))
 
 (defn directional-observer [operator-name graph-id outbox-id direction retained?]
   (operator-value/propagator-operator

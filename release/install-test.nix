@@ -24,7 +24,7 @@ let
       printf ':quit\n'
       exit 1
     } | lain run "$HOME/hello.lain" > "$HOME/output"
-    printf '%s\n' '(define answer 41)' '(+ answer 1)' ':quit' | lain > "$HOME/repl-output"
+    printf '%s\n' '(define answer 41)' '(+ answer 1)' ':quit' | timeout 600 lain > "$HOME/repl-output"
   '';
 in
 pkgs.testers.runNixOSTest {

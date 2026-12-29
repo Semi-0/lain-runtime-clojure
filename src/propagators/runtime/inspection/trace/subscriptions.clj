@@ -1,5 +1,5 @@
 (ns propagators.runtime.inspection.trace.subscriptions
-  "External latest-result trace subscriptions for XR."
+  "External latest-result trace subscriptions."
   (:require [propagators.runtime.boundary.effects :as effects]
             [propagators.runtime.inspection.trace.views :as views]
             [propagators.runtime.session.program :as program]
@@ -13,7 +13,23 @@
 (def mutate-session! state/mutate-session!)
 
 (defonce worker-executor
-  (state/daemon-executor "xr-trace-subscriptions"))
+  (state/daemon-executor "lain-trace-subscriptions"))
+
+(defn handle-subscription
+  [_services state boundary-request]
+  (let [{trace-request :request target-id :target-id
+         :keys [retained? changes-only?]} (:boundary/payload boundary-request)
+        subscription-id (:boundary/id boundary-request)
+        previous (get-in state [:trace/subscriptions subscription-id])]
+    {:state (if (and changes-only? (= trace-request (:request previous)))
+              state
+              (assoc-in state [:trace/subscriptions subscription-id]
+                        {:id subscription-id
+                         :request trace-request
+                         :target-id target-id
+                         :retained? retained?
+                         :changes-only? changes-only?
+                         :created-epoch (:boundary/epoch boundary-request)}))}))
 
 (defn runtime-epoch
   [state]
@@ -66,8 +82,6 @@
                                        epoch
                                        graph)
             unchanged? (unchanged-result? state subscription-id graph)
-            xr-traces (or (:xr/traces state)
-                          (get-in state [:xr :traces]))
             [tasks n1] (core/eval-cells
                         [(message (:target-id subscription) trace-update)]
                         (:program/net state))
@@ -86,11 +100,7 @@
             (update :trace/published-results (fnil inc 0))
             (cond-> unchanged?
               (update :trace/unchanged-results (fnil inc 0)))
-            effects/perform-boundary-effects
-            (cond-> (seq xr-traces)
-              (assoc :xr/traces xr-traces)
-              (seq xr-traces)
-              (assoc-in [:xr :traces] xr-traces)))))))
+            effects/perform-boundary-effects)))))
 
 (defn publish-result!
   [session result]
@@ -153,7 +163,7 @@
                      (catch Throwable t
                        (state/record-runtime-error!
                         session
-                        {:phase :xr/trace-subscription}
+                        {:phase :trace/subscription}
                         t))))))
     (count @snapshots)))
 
@@ -172,6 +182,6 @@
         (catch Throwable t
           (state/record-runtime-error!
            session
-           {:phase :xr/trace-subscription}
+           {:phase :trace/subscription}
            t))))
     (count @snapshots)))

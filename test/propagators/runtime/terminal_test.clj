@@ -40,6 +40,23 @@
     (is (= ["let's all love lain" "let's all love lain"] (mapv :value @output)))
     (is (= [[:clock-1-enabled] [:clock-1-enabled]] (mapv :premises @output)))))
 
+(deftest project-source-starts-effects-through-the-session-extension
+  (let [tick (promise)
+        session (project/open-project
+                 {:console-writer #(when (= :starter (:source %)) (deliver tick %))})]
+    (try
+      (let [submitted (project/submit-source!
+                       session
+                       {:source "(define starter (time:in 100 (struct :source :starter)))
+                                 (define frames (trace:downstream-retained starter))
+                                 (|> starter (event:substitute 7) console:out)"})]
+        (is (nil? (:error submitted)))
+        (is (= {:source :starter :value 7 :premises [:starter-enabled]}
+               (deref tick 5000 nil)))
+        (is (seq (:trace/results @session)))
+        (is (empty? (get-in @session [:xr :effects]))))
+      (finally (project/close! session)))))
+
 (deftest clock-premises-are-independent
   (let [output (atom [])
         session (project/open-project {:file "examples/clocks.lain"

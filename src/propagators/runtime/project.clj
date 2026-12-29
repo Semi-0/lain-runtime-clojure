@@ -2,7 +2,7 @@
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [propagators.runtime :as runtime]
-            [propagators.runtime.boundary.effects :as effects]
+            [propagators.runtime.boundary.terminal :as terminal-effects]
             [propagators.runtime.ids :as ids]
             [propagators.runtime.operators.terminal :as terminal]
             [propagators.runtime.operators.combinators :as combinators]
@@ -74,9 +74,13 @@
   (let [entry (when file (.getCanonicalFile (io/file file)))
         root (if entry (.getParentFile entry) (.getCanonicalFile (io/file ".")))
         session (runtime/new-session {:console-writer console-writer
-                                     :refresh-clock-traces runtime/schedule-trace-refreshes!})]
+                                     :after-clock-update runtime/schedule-trace-refreshes!})]
     (runtime/install-session-extension!
-     session (extension/extension-bundle {:id :lain/terminal :bindings (into terminal/bindings combinators/bindings) :effects []})
+     session (extension/extension-bundle
+              {:id :lain/terminal
+               :bindings (into terminal/bindings combinators/bindings)
+               :effects []
+               :boundary-handlers terminal-effects/handlers})
      {:outbox-id (ids/boundary-outbox-id)})
     (swap! session assoc :terminal/root root)
     (loader/load-source! session (slurp (io/resource "propagators/runtime/terminal.lain")))
@@ -84,12 +88,26 @@
     (when entry (loader/load-file! session entry))
     session))
 
+(defn start! [session]
+  (runtime/schedule-clock-subscriptions! session))
+
+(defn close! [session]
+  (loader/stop-session-resources! session))
+
+(defn submit-source! [session request]
+  (locking session
+    (let [result (runtime/extend-source! session request)]
+      (when (seq (:blocks result))
+        (runtime/refresh-trace-subscriptions! session)
+        (start! session))
+      result)))
+
 (defn set-premise! [session name active?]
   (locking session
     (when-not (contains? (:terminal/premises @session) name)
       (throw (ex-info "Unknown clock premise" {:premise name})))
-    (state/mutate-session! session #(effects/set-clock-premise % name active?))
-    (runtime/schedule-clock-subscriptions! session)))
+    (state/mutate-session! session #(terminal-effects/set-clock-premise % name active?))
+    (start! session)))
 
 (defn control! [session {:keys [op premise]}]
   (case op
@@ -99,6 +117,9 @@
                 {:paused false})
     :assert (set-premise! session premise true)
     :retract (set-premise! session premise false)
-    :extend (extend! session)
+    :extend (locking session
+              (let [result (extend! session)]
+                (when (pos? (:added result)) (start! session))
+                result))
     :status (select-keys @session [:terminal/paused? :terminal/premises])
     (throw (ex-info "Unknown session control" {:op op}))))
