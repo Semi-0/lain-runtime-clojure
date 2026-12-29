@@ -55,11 +55,11 @@
 
 (def clock-operator
   (operator/operator-closure
-   {:name 'clock:make
+   {:name 'clock:in
     :static-installer
     (fn [network args target]
       (when-not (<= 1 (count args) 2)
-        (throw (ex-info "clock:make expects milliseconds and optional clock options" {})))
+        (throw (ex-info "clock:in expects milliseconds and optional clock options" {})))
       (let [[interval options] args
             out (ids/boundary-outbox-id)
             network (-> network (nb/ensure-cell target) (event/mark-protocol-cell target))
@@ -219,5 +219,5 @@
                                      [installed props id]))}))]})))}))
 
 (def bindings
-  [['clock:make clock-operator] ['event:substitute substitute]
+  [['clock:in clock-operator] ['event:substitute substitute]
    ['console:out console] ['|> pipe] ['visualize visualize] ['struct struct-operator] ['compose compose-operator] ['slot slot-operator]])

@@ -324,12 +324,7 @@
   (let [subscription-id (:boundary/id request)
         target-id (get-in request [:boundary/target :cell-id])
         {:keys [interval-ms contexts label premises]} (:boundary/payload request)
-        context (first contexts)
-        source-id (if (= :terminal/clock (first subscription-id))
-                    subscription-id
-                    (if context
-                    [:clock/source (:client/id context) (:block/id context)]
-                    [:clock/source target-id]))
+        source-id subscription-id
         state (reduce (fn [s name]
                         (if (contains? (:terminal/premises s) name) s
                             (set-clock-premise s name true))) state premises)

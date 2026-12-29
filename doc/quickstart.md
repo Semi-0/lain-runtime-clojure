@@ -18,7 +18,7 @@ lain --version
 Save this as `hello.lain` and run `lain run hello.lain`.
 
 ```clojure
-(|> (clock:make 1000)
+(|> (clock:in 1000)
     (event:substitute "let's all love lain")
     console:out)
 ```
