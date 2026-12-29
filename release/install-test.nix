@@ -1,0 +1,36 @@
+{ pkgs
+, releaseAssets
+, previousVersion
+, candidateVersion
+}:
+let
+  assets = builtins.path { path = releaseAssets; name = "lain-release-assets"; };
+  installer = pkgs.writeShellScript "lain-vm-install" ''
+    export LAIN_RELEASE_BASE="file://${assets}"
+    exec ${pkgs.bash}/bin/bash ${./install.sh} "$@"
+  '';
+in
+pkgs.testers.runNixOSTest {
+  name = "lain-clean-install";
+  nodes.machine = { pkgs, ... }: {
+    environment.systemPackages = with pkgs; [ bash curl gnutar gzip coreutils util-linux ];
+    programs.nix-ld.enable = true;
+    users.users.reader = {
+      isNormalUser = true;
+      shell = pkgs.bashInteractive;
+    };
+  };
+  testScript = ''
+    machine.wait_for_unit("multi-user.target")
+    machine.succeed("su - reader -c 'test -z \"$(command -v java)\"'")
+    machine.succeed("su - reader -c '${installer} ${previousVersion}'")
+    machine.succeed("su - reader -c 'lain --version' | grep -Fx ${pkgs.lib.escapeShellArg previousVersion}")
+    machine.succeed("su - reader -c 'export LAIN_RELEASE_BASE=file://${assets}; lain update ${candidateVersion}'")
+    machine.succeed("su - reader -c 'lain --version' | grep -Fx ${pkgs.lib.escapeShellArg candidateVersion}")
+    machine.succeed("su - reader -c 'cp ~/.local/bin/../share/lain/versions/${candidateVersion}/examples/hello.lain ~/hello.lain; { sleep 20; echo :quit; } | lain run ~/hello.lain > ~/output'")
+    machine.succeed("grep -F \"let's all love lain\" /home/reader/output")
+    machine.succeed("grep -E '^ \\[source:' /home/reader/output")
+    machine.fail("su - reader -c 'export LAIN_RELEASE_BASE=file://${assets}; lain update v999.0.0'")
+    machine.succeed("su - reader -c 'lain --version' | grep -Fx ${pkgs.lib.escapeShellArg candidateVersion}")
+  '';
+}

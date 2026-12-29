@@ -28,8 +28,8 @@
       "" nil
       ":quit" :quit
       ":restart" :restart
-      ":pause" (do (swap! session assoc :terminal/paused? true) {:paused true})
-      ":resume" (do (swap! session assoc :terminal/paused? false) {:paused false})
+      ":pause" (do (state/mutate-session! session #(assoc % :terminal/paused? true)) {:paused true})
+      ":resume" (do (state/mutate-session! session #(assoc % :terminal/paused? false)) {:paused false})
       ":assert" (project/set-premise! session (keyword arg) true)
       ":retract" (project/set-premise! session (keyword arg) false)
       ":extend" (project/extend! session)

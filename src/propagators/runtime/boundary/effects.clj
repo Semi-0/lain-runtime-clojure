@@ -306,7 +306,7 @@
 (defn- record-terminal-output [state request]
   (let [id (:boundary/id request)
         {:keys [source value active?]} (:boundary/payload request)
-        cursor [(:boundary/epoch request) value active?]
+        cursor [(when source (:boundary/epoch request)) value active?]
         clock (some #(when (= source (:clock/source-id %)) %)
                     (vals (:clock/subscriptions state)))]
     (if-let [write-line (get-in state [:runtime/options :console-writer])]
@@ -419,6 +419,10 @@
 
       usable
       usable
+
+      (= :terminal (:boundary/port request))
+      (if (> (or (:boundary/epoch request) 0) (or (:boundary/epoch old) 0))
+        request old)
 
       (prefer-latest-boundary-request? request)
       (richer-boundary-request old request)

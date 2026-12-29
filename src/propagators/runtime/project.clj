@@ -73,7 +73,7 @@
   (let [entry (.getCanonicalFile (io/file file))
         session (runtime/new-session {:console-writer console-writer})]
     (runtime/install-session-extension!
-     session (extension/extension-bundle {:id :lain/terminal :bindings terminal/bindings})
+     session (extension/extension-bundle {:id :lain/terminal :bindings terminal/bindings :effects []})
      {:outbox-id (ids/boundary-outbox-id)})
     (swap! session assoc :terminal/root (.getParentFile entry))
     (loader/load-source! session (slurp (io/resource "propagators/runtime/terminal.lain")))

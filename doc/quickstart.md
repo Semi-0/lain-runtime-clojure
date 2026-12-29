@@ -26,3 +26,12 @@ Save this as `hello.lain` and run `lain run hello.lain`.
 Use `:pause`, `:resume`, and `:quit` in the same terminal. Open the two-clock example to try `:retract fast-enabled` and `:assert fast-enabled`. Each message is followed by its indented dependency line.
 
 Continue with the [layered tutorial](tutorial.md). To install another preview version, run `lain update VERSION`.
+
+## Maintainer verification
+
+Build an archive with `release/build.sh VERSION /absolute/path/to/jre`, using
+the same pinned Temurin archive as the Preview archives workflow. Arrange the
+previous and candidate archives and checksums under separate version
+directories, then run `release/install-test.nix` with a pinned Nixpkgs package
+set and the release asset directory. Run the VM on each supported architecture
+before publishing the tested assets.
