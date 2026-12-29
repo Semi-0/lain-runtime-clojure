@@ -12,6 +12,7 @@ let
 in
 pkgs.testers.runNixOSTest {
   name = "lain-clean-install";
+  requiredFeatures.kvm = false;
   nodes.machine = { pkgs, ... }: {
     environment.systemPackages = with pkgs; [ bash curl gnutar gzip coreutils util-linux ];
     programs.nix-ld.enable = true;
@@ -30,7 +31,9 @@ pkgs.testers.runNixOSTest {
     machine.succeed("su - reader -c 'cp ~/.local/bin/../share/lain/versions/${candidateVersion}/examples/hello.lain ~/hello.lain; { sleep 20; echo :quit; } | lain run ~/hello.lain > ~/output'")
     machine.succeed("grep -F \"let's all love lain\" /home/reader/output")
     machine.succeed("grep -E '^ \\[source:' /home/reader/output")
-    machine.fail("su - reader -c 'export LAIN_RELEASE_BASE=file://${assets}; lain update v999.0.0'")
+    machine.succeed("mkdir -p /tmp/bad-assets/v999.0.0")
+    machine.succeed("""arch=$(uname -m); asset=/tmp/bad-assets/v999.0.0/lain-v999.0.0-linux-$arch.tar.gz; cp ${assets}/${candidateVersion}/lain-${candidateVersion}-linux-$arch.tar.gz "$asset"; sha256sum "$asset" > "$asset.sha256"; echo corrupt >> "$asset"""")
+    machine.fail("su - reader -c 'export LAIN_RELEASE_BASE=file:///tmp/bad-assets; lain update v999.0.0'")
     machine.succeed("su - reader -c 'lain --version' | grep -Fx ${pkgs.lib.escapeShellArg candidateVersion}")
   '';
 }
