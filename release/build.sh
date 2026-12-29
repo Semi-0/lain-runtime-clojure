@@ -29,3 +29,4 @@ printf '%s\n' "$version" > "$stage/VERSION"
 asset="lain-$version-linux-$arch.tar.gz"
 tar -czf "$out/$version/$asset" -C "$stage" .
 (cd "$out/$version"; sha256sum "$asset" > "$asset.sha256")
+cp "$stage/install.sh" "$out/$version/install.sh"

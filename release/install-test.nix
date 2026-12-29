@@ -7,7 +7,7 @@ let
   assets = builtins.path { path = releaseAssets; name = "lain-release-assets"; };
   installer = pkgs.writeShellScript "lain-vm-install" ''
     export LAIN_RELEASE_BASE="file://${assets}"
-    exec ${pkgs.bash}/bin/bash ${./install.sh} "$@"
+    exec ${pkgs.bash}/bin/bash "${assets}/${candidateVersion}/install.sh" "$@"
   '';
   smoke = pkgs.writeShellScript "lain-vm-smoke" ''
     set -euo pipefail
