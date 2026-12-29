@@ -42,12 +42,12 @@
    :boundary/receipt-id receipt-id
    :boundary/epoch epoch})
 
-(defn xr-trace-subscribe-request
+(defn trace-subscribe-request
   [effect-id request target-id epoch]
   {:boundary/effect true
    :boundary/id effect-id
-   :boundary/port :xr
-   :boundary/kind :xr/trace-subscribe
+   :boundary/port :trace
+   :boundary/kind :trace/subscribe
    :boundary/payload {:request request
                       :target-id target-id}
    :boundary/epoch epoch})

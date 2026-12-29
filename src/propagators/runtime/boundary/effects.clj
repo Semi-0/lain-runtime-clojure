@@ -14,8 +14,6 @@
             [propagators.infra.datastructures.compound-object :as obj]
             [propagators.infra.message :refer [message]]
             [propagators.infra.network :as net]
-            [propagators.infra.network-builder :as nb]
-            [propagators.infra.datastructures.tms.distributed :as tms]
             [propagators.infra.semantic-trace :as semantic-trace]))
 
 (def boundary-outbox-id state/boundary-outbox-id)
@@ -246,22 +244,6 @@
                      request)
           (assoc :program/pending-after-effects tasks)))))
 
-(defn record-trace-subscription
-  [state boundary-request]
-  (let [{trace-request :request target-id :target-id
-         :keys [retained? changes-only?]} (:boundary/payload boundary-request)
-        subscription-id (:boundary/id boundary-request)
-        previous (get-in state [:trace/subscriptions subscription-id])]
-    (if (and changes-only? (= trace-request (:request previous)))
-      state
-      (assoc-in state [:trace/subscriptions subscription-id]
-                {:id subscription-id
-                 :request trace-request
-                 :target-id target-id
-                 :retained? retained?
-                 :changes-only? changes-only?
-                 :created-epoch (:boundary/epoch boundary-request)}))))
-
 (defn record-tui-write
   [state request]
   (let [text-id (get-in request [:boundary/target :text-id])
@@ -299,58 +281,6 @@
           (update-in [:tui :effects] (fnil conj []) request))
       state)))
 
-(defn set-clock-premise [state name active?]
-  (let [cell (state/stable-node-id :terminal/premise name)
-        epoch (inc (get-in state [:terminal/premises name :epoch] -1))]
-    (-> state
-        (update :program/net #(-> % (nb/ensure-cell cell)
-                                 (nb/seed-cell cell (tms/distributed-premise-update name epoch active?))))
-        (assoc-in [:terminal/premises name] {:epoch epoch :active? active?}))))
-
-(defn- record-terminal-output [state request]
-  (let [id (:boundary/id request)
-        {:keys [source value active? premises label]} (:boundary/payload request)
-        cursor [(when source (:boundary/epoch request)) value active? premises]]
-    (if-let [write-line (get-in state [:runtime/options :console-writer])]
-      (if (= cursor (get-in state [:terminal/printed id]))
-        state
-        (do
-          (when active?
-            (write-line {:value value :source (or label source)
-                         :premises premises}))
-          (assoc-in state [:terminal/printed id] cursor)))
-      state)))
-
-(defn record-clock-subscription
-  [state request]
-  (let [subscription-id (:boundary/id request)
-        target-id (get-in request [:boundary/target :cell-id])
-        {:keys [interval-ms contexts label premises]} (:boundary/payload request)
-        subscriptions (:clock/subscriptions state)
-        existing (get subscriptions subscription-id)
-        used (set (map :clock/label (vals (dissoc subscriptions subscription-id))))
-        label (or label (:clock/label existing)
-                  (first (remove used (map #(keyword (str "clock-" %)) (iterate inc 1)))))
-        _ (when (contains? used label)
-            (throw (ex-info "Clock labels must be distinct" {:label label})))
-        default-premise (keyword (namespace label) (str (name label) "-enabled"))
-        premises (vec (distinct (cons default-premise premises)))
-        state (reduce (fn [s name]
-                        (if (contains? (:terminal/premises s) name) s
-                            (set-clock-premise s name true))) state premises)
-        contexts (into (vec contexts)
-                       (map (fn [name] {:premise/id name
-                                        :premise/state-cell (state/stable-node-id :terminal/premise name)}))
-                       premises)]
-    (assoc-in state [:clock/subscriptions subscription-id]
-              {:clock/id subscription-id
-               :clock/source-id subscription-id
-               :clock/target-id target-id
-               :clock/interval-ms interval-ms
-               :clock/contexts (vec contexts)
-               :clock/request request
-               :clock/label label :clock/premises premises})))
-
 (defn graph-score
   [request]
   (let [payload (:boundary/payload request)
@@ -369,7 +299,7 @@
      (:boundary/kind request)
      (:boundary/id request)]
 
-    [:xr :xr/trace-subscribe]
+    [:trace :trace/subscribe]
     [(:boundary/port request) (:boundary/kind request) (:boundary/id request)]
 
     [:terminal :terminal/print]
@@ -429,7 +359,7 @@
       usable
 
       (or (= :terminal (:boundary/port request))
-          (= [:xr :xr/trace-subscribe] [(:boundary/port request) (:boundary/kind request)]))
+          (= [:trace :trace/subscribe] [(:boundary/port request) (:boundary/kind request)]))
       (if (> (or (:boundary/epoch request) 0) (or (:boundary/epoch old) 0))
         request old)
 
@@ -460,19 +390,18 @@
                       collapse-boundary-effects
                       (remove environment-request?))
         state' (reduce (fn [s request]
-                         (case [(:boundary/port request) (:boundary/kind request)]
-                           [:xr :xr/launch-trace] (record-xr-launch s request)
-                           [:xr :xr/present-view] (record-xr-launch s request)
-                           [:xr :xr/trace-subscribe] (record-trace-subscription s request)
-                           [:xr :xr/widget-register] (record-widget-register s request)
-                           [:tui :tui/write-block] (record-tui-write s request)
-                           [:tui :tui/write-display] (record-tui-display s request)
-                           [:terminal :terminal/print] (record-terminal-output s request)
-                           [:clock :clock/subscribe]
-                           (record-clock-subscription s request)
-                           [:inspection :inspection/profile-next-commit]
-                           (retraction/record-probe s request)
-                           s))
+                         (let [key [(:boundary/port request) (:boundary/kind request)]]
+                           (if-let [handler (get-in s [:environment/handlers key :handler])]
+                             (:state (extension/handle-effect handler {} s request))
+                             (case key
+                               [:xr :xr/launch-trace] (record-xr-launch s request)
+                               [:xr :xr/present-view] (record-xr-launch s request)
+                               [:xr :xr/widget-register] (record-widget-register s request)
+                               [:tui :tui/write-block] (record-tui-write s request)
+                               [:tui :tui/write-display] (record-tui-display s request)
+                               [:inspection :inspection/profile-next-commit]
+                               (retraction/record-probe s request)
+                               s))))
                        state
                        requests)]
     (temperature/record state'

@@ -31,3 +31,7 @@ provide local-root overrides without changing this file.
 ## Research preview
 
 See the [quickstart](doc/quickstart.md) and [tutorial](doc/tutorial.md).
+The terminal can export topology as EDN and draw graphs through the optional
+[Lain Renderer](https://github.com/Semi-0/lain-renderer) executable.
+The experimental Clojure [World and situation API](doc/world-api.md) supports
+branching, observation, replay, and checked joins over settled snapshots.

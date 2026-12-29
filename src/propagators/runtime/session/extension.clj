@@ -97,7 +97,9 @@
   (into {} (validate-effect effect)))
 
 (defn extension-bundle
-  [{:keys [id bindings effects]}]
+  "Describe compiler bindings, receipt-producing effects, and optional
+  boundary handlers for notifications emitted by custom operators."
+  [{:keys [id bindings effects boundary-handlers]}]
   (cond
     (nil? id)
     (throw (ex-info "Session extension requires an id" {}))
@@ -109,15 +111,16 @@
     :else
     (let [bindings (freeze-bindings bindings)
           effects (mapv freeze-effect effects)
-          declaration {:extension/id id
-                       :extension/bindings bindings
-                       :extension/effects effects}]
+          declaration (cond-> {:extension/id id
+                               :extension/bindings bindings
+                               :extension/effects effects}
+                        (seq boundary-handlers)
+                        (assoc :extension/boundary-handlers (mapv #(into {} %) boundary-handlers)))]
       (ExtensionBundle. id bindings effects declaration))))
 
-(defn effect-registration
+(defn- boundary-registration
   [effect]
-  (let [effect (validate-effect effect)
-        port (:boundary/port effect)
+  (let [port (:boundary/port effect)
         kind (:boundary/kind effect)
         handler-symbol (:effect/handler-symbol effect)]
     (cond
@@ -137,6 +140,10 @@
       {:key [port kind]
        :id [port kind handler-symbol]
        :handler (fixed-handler handler-symbol)})))
+
+(defn effect-registration
+  [effect]
+  (boundary-registration (validate-effect effect)))
 
 (defn- registrations
   [effects]
@@ -264,7 +271,8 @@
                       extension
                       (program-bindings extension context))
             effects (extension-effects extension)
-            registrations (registrations effects)
+            registrations (into (registrations effects)
+                                (map boundary-registration (:extension/boundary-handlers declaration)))
             handlers (reduce add-registration
                              (or (:environment/handlers session) {})
                              registrations)
@@ -306,4 +314,10 @@
   []
   (-> {}
       (register-effects (extension-effects core-extension))
-      (register-effects (extension-effects client-extension))))
+      (register-effects (extension-effects client-extension))
+      (add-registration
+       (boundary-registration
+        {:boundary/port :trace
+         :boundary/kind :trace/subscribe
+         :effect/handler-symbol
+         'propagators.runtime.inspection.trace.subscriptions/handle-subscription}))))

@@ -10,7 +10,7 @@ case "$(uname -s):$(uname -m)" in
     Linux:aarch64|Linux:arm64) arch=aarch64 ;;
     *) echo 'Lain requires Linux x86_64 or ARM64' >&2; exit 1 ;;
 esac
-base=${LAIN_RELEASE_BASE:-https://github.com/Semi-0/lain-runtime-clojure/releases/download}
+base=${LAIN_RELEASE_BASE:-https://github.com/Semi-0/lain/releases/download}
 data=${XDG_DATA_HOME:-"$HOME/.local/share"}/lain
 bin="$HOME/.local/bin"
 mkdir -p "$data/versions" "$bin"

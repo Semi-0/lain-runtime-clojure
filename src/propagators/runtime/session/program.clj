@@ -289,9 +289,11 @@
 
 (defn- static-runtime-bindings
   [runtime-state graph-id]
-  (into (into (core-runtime-bindings graph-id)
-              (trace-ops/directional-bindings graph-id (boundary-outbox-id)))
-        (external-runtime-bindings runtime-state graph-id)))
+  (into (core-runtime-bindings graph-id)
+        cat
+        [(trace-ops/directional-bindings graph-id (boundary-outbox-id))
+         (trace-ops/composable-bindings graph-id (boundary-outbox-id))
+         (external-runtime-bindings runtime-state graph-id)]))
 
 (defn- dynamic-runtime-bindings
   [runtime-state current-client-id]

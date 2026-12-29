@@ -1,5 +1,5 @@
 (ns propagators.runtime.session.clock
-  "Runtime-owned scheduling for declarative `clock:in` subscriptions."
+  "Runtime-owned scheduling for declarative `time:in` subscriptions."
   (:require [propagators.runtime.boundary.effects :as effects]
             [propagators.runtime.session.input :as input]
             [propagators.runtime.session.state :as state]
@@ -79,7 +79,7 @@
                 runtime-state)
               runtime-state)))]
      (when @ticked?
-       (when-let [refresh (get-in result [:runtime/options :refresh-clock-traces])]
+       (when-let [refresh (get-in result [:runtime/options :after-clock-update])]
          (refresh session)))
      result)))
 

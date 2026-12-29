@@ -168,7 +168,7 @@
 (defn- trace-subscription-identity?
   [x]
   (and (vector? x)
-       (= :xr/trace-subscription (first x))))
+       (contains? #{:trace/subscribe :trace/observe} (first x))))
 
 (defn- primitive-event-identity?
   [x]
@@ -188,7 +188,7 @@
 (defn- annotation-token
   [x]
   (cond
-    (trace-subscription-identity? x) "xr-trace"
+    (trace-subscription-identity? x) "trace"
     (primitive-event-identity? x) "primitive"
     (derived-event-source? x) "derived"
     (ids/node-id? x) (node-token x)

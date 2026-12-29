@@ -1,8 +1,33 @@
 (ns propagators.runtime.terminal-test
-  (:require [clojure.test :refer [deftest is]]
+  (:require [clojure.edn :as edn]
+            [clojure.test :refer [deftest is]]
+            [propagators.runtime :as runtime]
+            [propagators.runtime.api :as api]
             [propagators.runtime.project :as project]
             [propagators.runtime.session.file-loader :as loader]
-            [propagators.runtime.session.clock :as clock]))
+            [propagators.runtime.session.clock :as clock]
+            [propagators.runtime.terminal-view :as terminal])
+  (:import [java.nio.file FileAlreadyExistsException Files]
+           [java.nio.file.attribute FileAttribute]))
+
+(deftest exported-topology-uses-standalone-renderer-data
+  (let [dir (Files/createTempDirectory "lain-topology" (make-array FileAttribute 0))
+        path (.resolve dir "topology.edn")
+        file (.toFile path)
+        graph {:nodes {:a "input" :b "output"}
+               :edges [[:a :b]]
+               :values {:b 42}
+               :trace/show-values? true}
+        expected {:nodes [{:id "n0" :label "input"} {:id "n1" :label "output = 42"}]
+                  :edges [["n0" "n1"]] :options {}}]
+    (try
+      (terminal/export-topology! file graph)
+      (is (= expected (edn/read-string (slurp file))))
+      (is (thrown? FileAlreadyExistsException (terminal/export-topology! file {})))
+      (is (= expected (edn/read-string (slurp file))))
+      (finally
+        (Files/deleteIfExists path)
+        (Files/delete dir)))))
 
 (deftest clock-pipe-preserves-events
   (let [output (atom [])
@@ -14,6 +39,23 @@
     (clock/tick-clock! session source (constantly 2000))
     (is (= ["let's all love lain" "let's all love lain"] (mapv :value @output)))
     (is (= [[:clock-1-enabled] [:clock-1-enabled]] (mapv :premises @output)))))
+
+(deftest project-source-starts-effects-through-the-session-extension
+  (let [tick (promise)
+        session (project/open-project
+                 {:console-writer #(when (= :starter (:source %)) (deliver tick %))})]
+    (try
+      (let [submitted (project/submit-source!
+                       session
+                       {:source "(define starter (time:in 100 (struct :source :starter)))
+                                 (define frames (trace:downstream-retained starter))
+                                 (|> starter (event:substitute 7) console:out)"})]
+        (is (nil? (:error submitted)))
+        (is (= {:source :starter :value 7 :premises [:starter-enabled]}
+               (deref tick 5000 nil)))
+        (is (seq (:trace/results @session)))
+        (is (empty? (get-in @session [:xr :effects]))))
+      (finally (project/close! session)))))
 
 (deftest clock-premises-are-independent
   (let [output (atom [])
@@ -49,7 +91,7 @@
         session (project/open-project {:file "examples/hello.lain"
                                        :console-writer #(swap! output conj %)})
         source (first (keys (:clock/subscriptions @session)))]
-    (loader/load-source! session "(|> (clock:in) (event:substitute 7) (history 2) console:out)")
+    (loader/load-source! session "(|> (time:in) (event:substitute 7) (history 2) console:out)")
     (let [history-source (first (remove #{source} (keys (:clock/subscriptions @session))))]
       (dotimes [_ 3] (clock/tick-clock! session history-source (constantly 1000)))
       (is (= [[7] [7 7]] (mapv :value @output))))))
@@ -61,6 +103,19 @@
     (let [traces (filter (comp :changes-only? val) (:trace/subscriptions @session))]
       (is (= #{true false} (set (map (comp :retained? val) traces))))
       (is (every? #(= :downstream (get-in (val %) [:request :direction])) traces)))))
+
+(deftest replay-reads-a-retained-trace-frame
+  (let [session (project/open-project {:file "examples/clocks.lain"})]
+    (loader/load-source! session "(define frames (|> (trace:downstream-retained fast) (history 3)))")
+    (runtime/refresh-trace-subscriptions! session)
+    (let [request {:kind :trace-frame :name "frames" :index 0}
+          frame (api/inspect session request)
+          source (first (keys (:clock/subscriptions @session)))]
+      (is (seq (:nodes frame)))
+      (clock/tick-clock! session source)
+      (is (= frame (api/inspect session request)))
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"No graph"
+                            (api/inspect session (assoc request :index 1)))))))
 
 (deftest native-combinators-connect-and-filter
   (let [output (atom [])

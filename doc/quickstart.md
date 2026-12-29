@@ -7,7 +7,7 @@ Lain is an experimental coordination language built on propagators, and a slight
 On Linux x86_64 or ARM64, use Bash, curl, tar, coreutils, and flock. The distribution includes Java, the compiler, and the runtime dependencies.
 
 ```bash
-curl -fLO https://github.com/Semi-0/lain-runtime-clojure/releases/download/v0.1.0-alpha.1/install.sh
+curl -fLO https://github.com/Semi-0/lain/releases/download/v0.1.0-alpha.1/install.sh
 bash install.sh v0.1.0-alpha.1
 export PATH="$HOME/.local/bin:$PATH"
 lain --version
@@ -18,11 +18,12 @@ lain --version
 Save this as `hello.lain` and run `lain run hello.lain`.
 
 ```clojure
-(-> (clock:in)
-    (console:toggle "let's all love lain"))
+(-> (time:forever)
+    (console:echo "let's all love lain"))
 ```
 
-`clock:in` produces one tick per second by default. The arrow connects that
+`time:forever` is another name for `time:in` and produces one tick per second
+by default. The arrow connects that
 input to the console endpoint. Each tick triggers one emission of the greeting.
 
 Use `:pause`, `:resume`, and `:quit` in the same terminal. Open the two-clock example to try `:retract fast-enabled` and `:assert fast-enabled`. Each message is followed by its indented dependency line. An unnamed clock
@@ -30,6 +31,25 @@ gets its own active premise, such as `clock-1-enabled`. Retract it with
 `:retract clock-1-enabled` to stop that clock independently.
 
 Continue with the [layered tutorial](tutorial.md). To install another preview version, run `lain update VERSION`.
+
+## Interactive REPL
+
+Run `lain` from your project directory to enter Lain forms in a live session.
+It loads the directory's `lain.edn` when present. To load a program before
+opening the prompt, use `lain repl FILE`.
+
+```text
+$ lain
+lain> (define room 18)
+lain> (+ room 2)
+20
+lain> :quit
+```
+
+You can split a form across lines. An expression displays its current value,
+or `<pending>` when its cell is waiting for information. `:help` lists session
+commands. `:restart` starts a fresh session using the same project setup.
+Use `lain run FILE` to run a file and enter session commands as before.
 
 ## Maintainer verification
 
