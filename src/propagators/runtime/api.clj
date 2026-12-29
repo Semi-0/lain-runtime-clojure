@@ -6,6 +6,7 @@
             [propagators.runtime.session.state :as state]))
 
 (def open-project project/open-project)
+(def control! project/control!)
 
 (defn create-session
   [options]

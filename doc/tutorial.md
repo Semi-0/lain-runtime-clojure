@@ -21,3 +21,35 @@ In the two-clock example, each clock has a named premise. Withdraw one premise w
 Place `lain.edn` next to the entry file. Use `:sources` for additional Lain files. The `:extensions` vector accepts entries with `:id`, a qualified `:factory` symbol, and optional `:script` and `:jars` paths. The factory returns a runtime session extension bundle. A local Clojure adapter can call classes in the configured JARs. Extensions run as trusted project code.
 
 Use `:extend` after adding entries to the manifest. Use `:restart` after editing an existing file or replacing a library.
+
+For example, add this entry to `lain.edn`:
+
+```edn
+{:extensions [{:id :demo/format
+               :script "format.clj"
+               :factory demo.format/bundle}]}
+```
+
+Save the following as `format.clj`. A project factory returns an extension
+bundle whose bindings are ordinary compiler operators.
+
+```clojure
+(ns demo.format
+  (:require [propagators.compiler.model.operator-value :as operator]
+            [propagators.infra.message :refer [message]]
+            [propagators.runtime.session.extension :as extension]))
+
+(defn bundle []
+  (extension/extension-bundle
+   {:id :demo/format
+    :effects []
+    :bindings [['demo:greeting
+                (operator/propagator-operator
+                 {:name 'demo:greeting
+                  :activate (fn [_ _ [out] _]
+                              [(message out "hello from the project")])})]]}))
+```
+
+Add the manifest entry while Lain is running and type `:extend`. The current
+clock session keeps running. After starting a project that uses the new
+primitive, `(|> (demo:greeting) console:out)` prints its value.

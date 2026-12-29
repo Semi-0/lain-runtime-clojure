@@ -882,7 +882,15 @@
                            value-syms
                            rest-syms))
         double-list
-        '(define double-list (network [xs out] (-> (let-cell [head rest mapped-head mapped-rest] (p:car head xs) (p:cdr rest xs) (-> (* head 2) mapped-head) (p:cons mapped-head mapped-rest out) (when rest (double-list rest mapped-rest))) out) (list out)))
+        '(define double-list
+           (network [xs out]
+             (let-cell [head rest mapped-head mapped-rest]
+               (p:car head xs)
+               (p:cdr rest xs)
+               (-> (* head 2) mapped-head)
+               (p:cons mapped-head mapped-rest out)
+               (when rest (double-list rest mapped-rest))
+               (list out))))
         cons-forms
         (mapv (fn [coll tail]
                 (list 'p:cons 1 tail coll))
@@ -1366,13 +1374,13 @@
           constraint-ast (parse "(define same (network [a b] (<-> a b) (list a b)))")]
       (is (= :let (ast/type let-ast)))
       (is (= ['x 'y] (mapv first (ast/bindings let-ast))))
-      (is (= :apply (ast/type if-ast)))
-      (is (= 'if (ast/name (ast/operator if-ast))))
+      (is (= :if-topology (ast/type if-ast)))
+      (is (true? (ast/value (ast/condition if-ast))))
       (is (= :when-topology (ast/type when-ast)))
       (is (= 'ready (ast/name (ast/condition when-ast))))
       (is (= :apply (ast/type (ast/body when-ast))))
-      (is (= :apply (ast/type cond-ast)))
-      (is (= 'if (ast/name (ast/operator cond-ast))))
+      (is (= :if-topology (ast/type cond-ast)))
+      (is (false? (ast/value (ast/condition cond-ast))))
       (is (= :def (ast/type constraint-ast)))
       (is (= 'same (ast/name constraint-ast)))
       (is (= '[a b] (ast/inputs (ast/body constraint-ast))))))

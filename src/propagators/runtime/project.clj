@@ -87,3 +87,15 @@
       (throw (ex-info "Unknown clock premise" {:premise name})))
     (state/mutate-session! session #(effects/set-clock-premise % name active?))
     (runtime/schedule-clock-subscriptions! session)))
+
+(defn control! [session {:keys [op premise]}]
+  (case op
+    :pause (do (state/mutate-session! session #(assoc % :terminal/paused? true))
+               {:paused true})
+    :resume (do (state/mutate-session! session #(assoc % :terminal/paused? false))
+                {:paused false})
+    :assert (set-premise! session premise true)
+    :retract (set-premise! session premise false)
+    :extend (extend! session)
+    :status (select-keys @session [:terminal/paused? :terminal/premises])
+    (throw (ex-info "Unknown session control" {:op op}))))

@@ -28,12 +28,8 @@
       "" nil
       ":quit" :quit
       ":restart" :restart
-      ":pause" (do (state/mutate-session! session #(assoc % :terminal/paused? true)) {:paused true})
-      ":resume" (do (state/mutate-session! session #(assoc % :terminal/paused? false)) {:paused false})
-      ":assert" (project/set-premise! session (keyword arg) true)
-      ":retract" (project/set-premise! session (keyword arg) false)
-      ":extend" (project/extend! session)
-      ":status" (select-keys @session [:terminal/paused? :terminal/premises])
+      (":pause" ":resume" ":assert" ":retract" ":extend" ":status")
+      (project/control! session {:op (keyword (subs op 1)) :premise (keyword arg)})
       ":topology" (do (emit {:value {:terminal/graph (if arg
                                                       (runtime/semantic-trace @session {:label arg :direction :both})
                                                       (:graph @session))}}) nil)
