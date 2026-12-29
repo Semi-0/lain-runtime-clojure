@@ -1,7 +1,8 @@
 (ns propagators.runtime.situation
   "Situation calculus over immutable runtime worlds."
   (:refer-clojure :exclude [extend])
-  (:require [propagators.runtime.world :as world]))
+  (:require [propagators.infra.cells.value :as value]
+            [propagators.runtime.world :as world]))
 
 (deftype Situation [world parent action])
 
@@ -59,6 +60,16 @@
   (and (#{:ready :contradiction} (:status observation))
        (= observation (observe situation (:cell observation)))))
 
+(defn failure? [situation observation]
+  (and (or (value/contradiction? (:value observation)) (false? (:value observation)))
+       (current? situation observation)))
+
+(defn root-id [situation]
+  (loop [current situation]
+    (if-let [previous (parent current)]
+      (recur previous)
+      (:id (world/lineage (world-of current))))))
+
 (defn- suffix [origin tip]
   (loop [current tip
          steps ()]
@@ -72,10 +83,12 @@
    (reduce
     (fn [{:keys [joined tells] :as result} step]
       (let [{:keys [op cell value] :as a} (action step)]
-        (cond
-          (= :spawn op) (assoc result :joined (extend joined a))
-          (contains? tells cell) (if (= value (get tells cell)) result (reduced nil))
-          :else {:joined (extend joined a) :tells (assoc tells cell value)})))
+        (case op
+          :forget (reduced nil)
+          :tell (if (contains? tells cell)
+                  (if (= value (get tells cell)) result (reduced nil))
+                  {:joined (extend joined a) :tells (assoc tells cell value)})
+          (assoc result :joined (extend joined a)))))
     {:joined origin :tells {}}
     steps)))
 
@@ -86,8 +99,10 @@
   ([origin left right observations]
    (let [origin (checked-situation origin)
          left (suffix origin (checked-situation left))
-         right (suffix origin (checked-situation right))]
-     (or (when (and left right)
+         right (suffix origin (checked-situation right))
+         written (set (mapcat (comp world/action-bindings action) left))]
+     (or (when (and left right
+                    (not-any? written (mapcat (comp world/action-bindings action) right)))
            (try
              (let [steps (concat left right)
                    joined (join-steps origin steps)]
@@ -96,7 +111,7 @@
                           (every? #(current? joined %) observations)
                           (every? (fn [step]
                                     (let [{:keys [op cell value]} (action step)]
-                                      (or (= :spawn op)
+                                      (or (not= :tell op)
                                           (let [observation (observe step cell)]
                                             (and (= value (:value observation))
                                                  (current? joined observation))))))
@@ -104,3 +119,11 @@
                  joined))
              (catch clojure.lang.ExceptionInfo _ nil)))
          :incompatible))))
+
+(defn join-worlds [base left right]
+  (let [origin (initial base)]
+    (try
+      (let [branch #(replay origin (world/diff base %))
+            joined (join origin (branch left) (branch right))]
+        (if (situation? joined) (world-of joined) joined))
+      (catch clojure.lang.ExceptionInfo _ :incompatible))))

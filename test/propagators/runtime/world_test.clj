@@ -42,7 +42,7 @@
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"open cell"
                           (api/extend-world left (api/world-tell a 9))))
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Invalid world action"
-                          (api/extend-world root {:op :load :source "(define x 1)"})))
+                          (api/extend-world root {:op :unsupported :source "(define x 1)"})))
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Invalid world action"
                           (api/extend-world root (api/world-tell a root))))
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Unknown world cell"
@@ -123,3 +123,27 @@
       (is (= :contradiction
              (:status (api/observe-situation (api/extend-situation a (api/world-tell 'b 2)) 'shared))))
       (is (= :incompatible (api/join-situations root a b))))))
+
+(deftest pure-source-actions-and-shadowed-bindings
+  (let [session (session-with "(define a 2) (define prior (network [] a))")
+        root (api/capture-world session)
+        left (api/extend-world root (api/world-definition-action :rewrite 'a "7"))
+        right (api/extend-world root {:op :load :source "(define b (+ a (f 10))) (define f (network [x] (+ x 2)))"})
+        shadow (api/extend-world left {:op :forget :name "a"})
+        occupied (api/extend-world shadow (api/world-tell 'a 8))
+        joined (api/join-worlds root left right)]
+    (is (= [2 7 8] (mapv #(api/evaluate-world % "a") [root left occupied])))
+    (is (= 2 (api/evaluate-world left "(prior)")))
+    (is (= 14 (api/evaluate-world right "b")))
+    (is (= 19 (api/evaluate-world joined "b")))
+    (is (= 7 (:value (api/observe-world occupied (:cell (api/observe-world left 'a))))))
+    (is (= :pending (:status (api/observe-world shadow 'a))))
+    (is (= ['b 'f] (api/world-bindings right)))
+    (is (= 1 (count (api/world-sources left))))
+    (is (= [:rewrite :forget :tell] (mapv :op (api/world-diff root occupied))))
+    (is (= :incompatible (api/join-worlds root left (api/extend-world root (api/world-definition-action :rewrite 'a "9")))))
+    (is (false? (api/world-possible? root {:op :load :source "(define a 99)"})))
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"already supplied"
+                          (api/evaluate-world root "(load-lain \"no.lain\")")))
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Unknown world cell"
+                          (api/observe-world root 'b)))))

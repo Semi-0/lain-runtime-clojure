@@ -1,0 +1,27 @@
+;; The host publishes the settled declaration snapshot to world:root.
+(define world:current (network [] world:root))
+(define world:tell (network [ref x] (data:record :op :tell :cell ref :value x)))
+(define world:spawn (network [w] (world:extend w (data:record :op :spawn))))
+(define world:forget (network [w name] (world:extend w (data:record :op :forget :name name))))
+(define load-action (network [source] (data:record :op :load :source source)))
+(define world:load (network [w source] (world:extend w (load-action source))))
+(define world:define (network [w name expr] (world:extend w (define-action name expr))))
+(define world:rewrite (network [w name expr] (world:extend w (rewrite-action name expr))))
+(define world:run (network [w] w))
+(define world:release (network [w] (world:lineage w)))
+(define world:parent (network [w] (data:get (world:lineage w) :parent)))
+(define world:action (network [w] (data:get (world:lineage w) :action)))
+(define world:walk
+  (network [p path]
+    (if (= p :none) path (world:walk (world:parent p) (data:add path p)))))
+(define world:ancestors (network [w] (world:walk (world:parent w) (data:vector))))
+(define world:neighbors
+  (network [w] (data:record :parent (world:parent w) :action (world:action w))))
+(define world:branches
+  (network [w actions children]
+    (if (data:empty? actions)
+      children
+      (world:branches w (data:rest actions)
+        (data:add children (world:extend w (data:first actions)))))))
+(define world:alternatives
+  (network [w actions] (world:branches w actions (data:vector))))

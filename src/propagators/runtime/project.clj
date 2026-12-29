@@ -10,7 +10,8 @@
             [propagators.runtime.session.environment-io :as environment-io]
             [propagators.runtime.session.file-loader :as loader]
             [propagators.runtime.session.program :as program]
-            [propagators.runtime.session.state :as state])
+            [propagators.runtime.session.state :as state]
+            [propagators.runtime.world.language :as world-language])
   (:import [clojure.lang Compiler DynamicClassLoader RT]))
 
 (defn- manifest [root]
@@ -73,6 +74,7 @@
 (defn open-project [{:keys [file console-writer]}]
   (let [entry (when file (.getCanonicalFile (io/file file)))
         root (if entry (.getParentFile entry) (.getCanonicalFile (io/file ".")))
+        world? (true? (:world (manifest root)))
         session (runtime/new-session {:console-writer console-writer
                                      :after-clock-update runtime/schedule-trace-refreshes!})]
     (runtime/install-session-extension!
@@ -84,8 +86,10 @@
      {:outbox-id (ids/boundary-outbox-id)})
     (swap! session assoc :terminal/root root)
     (loader/load-source! session (slurp (io/resource "propagators/runtime/terminal.lain")))
+    (when world? (world-language/prepare! session))
     (extend! session)
     (when entry (loader/load-file! session entry))
+    (when world? (world-language/publish! session))
     session))
 
 (defn start! [session]

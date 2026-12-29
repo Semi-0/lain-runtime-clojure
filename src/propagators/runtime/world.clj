@@ -10,7 +10,8 @@
             [propagators.infra.ids :as ids]
             [propagators.infra.network :as net]
             [propagators.runtime.boundary.effects :as boundary]
-            [propagators.runtime.session.input :as input]))
+            [propagators.runtime.session.input :as input]
+            [propagators.runtime.world.source :as source]))
 
 (deftype World [network environment lineage])
 
@@ -97,19 +98,41 @@
               (tell id value)))
     nil))
 
+(defn- action-plan [world action]
+  (if-let [action (normalized-action world action)]
+    {:action action}
+    (source/action-data #(cell-id world %) action)))
+
+(defn- checked-plan [world action]
+  (try
+    (action-plan (checked-world world) action)
+    (catch IllegalArgumentException _ nil)
+    (catch clojure.lang.ExceptionInfo _ nil)))
+
+(defn valid-action?
+  "Check the action vocabulary and the availability of its target."
+  [world action]
+  (some? (checked-plan world action)))
+
 (defn possible?
   "Check the action and its input preconditions without propagating it."
   [world action]
-  (let [^World world (checked-world world)
-        {:keys [op cell]} (normalized-action world action)]
-    (case op
-      :spawn true
-      :tell (open-cell? (.-network world) cell)
-      false)))
+  (let [^World world (checked-world world)]
+    (boolean
+     (when-let [{:keys [op cell]} (:action (checked-plan world action))]
+       (or (not= op :tell) (open-cell? (.-network world) cell))))))
 
 (defn- outbox-content [network]
   (when (contains? (net/net-env network) (boundary/boundary-outbox-id))
     (net/network-cell-content network (boundary/boundary-outbox-id))))
+
+(defn- reject-boundary-requests [network settled]
+  (when-not (= (outbox-content network) (outbox-content settled))
+    (let [prior (set (boundary/outbox-effects network))
+          requests (remove prior (boundary/outbox-effects settled))]
+      (throw (ex-info "A world action cannot send runtime boundary requests"
+                      {:requests (mapv :boundary/kind requests)}))))
+  settled)
 
 (defn- tell-network [network environment cell v]
   (let [premise [::input cell]
@@ -118,30 +141,88 @@
                  (input/apply-program-updates {:program/net network
                                                :program/env environment}
                                               [{:cell-id cell :update update}]))]
-    (when-not (= (outbox-content network) (outbox-content settled))
-      (let [prior (set (boundary/outbox-effects network))
-            requests (remove prior (boundary/outbox-effects settled))]
-        (throw (ex-info "A world action cannot send runtime boundary requests"
-                        {:requests (mapv :boundary/kind requests)}))))
-    settled))
+    (reject-boundary-requests network settled)))
+
+(defn- install-source [^World world plan]
+  (let [network (.-network world)
+        installed (source/install network (.-environment world) plan #(cell-id world %))]
+    (reject-boundary-requests network (:network installed))
+    installed))
 
 (defn extend
-  "Create a child by applying a tell or spawning an unchanged branch."
+  "Settle an action in a child world."
   [world action]
   (let [^World world (checked-world world)
-        {:keys [op cell value] :as step} (normalized-action world action)
+        plan (action-plan world action)
+        {:keys [op cell value] :as step} (:action plan)
         network (.-network world)
         environment (.-environment world)]
     (when-not step
       (throw (ex-info "Invalid world action" {:op (:op action)})))
     (when (and (= op :tell) (not (open-cell? network cell)))
       (throw (ex-info "A world tell requires an open cell" {:cell cell})))
-    (World. (if (= op :tell) (tell-network network environment cell value) network)
-            environment
-            {:id (random-uuid) :action step :parent (.-lineage world)})))
+    (let [{:keys [network environment]}
+          (case op
+            :tell {:network (tell-network network environment cell value) :environment environment}
+            :spawn {:network network :environment environment}
+            (install-source world plan))]
+      (World. network environment
+              {:id (random-uuid) :action step :parent (.-lineage world)}))))
 
 (defn spawn [world]
   (extend world {:op :spawn}))
+
+(defn definition-action [op name expression]
+  (source/definition op name expression))
+
+(defn diff
+  "Return the actions from an ancestor to a descendant."
+  [ancestor descendant]
+  (let [id (:id (lineage ancestor))]
+    (loop [tip (lineage descendant)
+           path ()]
+      (cond
+        (nil? tip) (throw (ex-info "Unrelated worlds" {}))
+        (= id (:id tip)) (vec path)
+        :else (recur (:parent tip) (conj path (:action tip)))))))
+
+(defn sources [world]
+  (->> (iterate :parent (lineage world))
+       (take-while some?)
+       (keep #(get-in % [:action :source]))
+       reverse
+       vec))
+
+(defn bindings [world]
+  (vec (distinct (mapcat #(source/definition-names (source/forms %)) (sources world)))))
+
+(defn ^:no-doc action-bindings [action]
+  (when-let [source (:source action)]
+    (source/definition-names (source/forms source))))
+
+(defn evaluate
+  "Evaluate source in a disposable lexical frame and project a scalar."
+  [world text]
+  (let [forms (source/forms text)
+        {:keys [network cell]}
+        (install-source (checked-world world) {:action {:op :evaluate :source text}
+                                               :forms forms :names (source/definition-names forms)})
+        result (-> (net/network-cell-strongest network cell) scope/unwrap tms/distributed-base-value)]
+    (when-not (scalar? result)
+      (throw (ex-info "Expected a settled scalar world projection" {})))
+    result))
+
+(defn once-content
+  "Return a disposable tell's native supported scalar for propagation."
+  [world action target]
+  (when-not (= :tell (:op action))
+    (throw (ex-info "Disposable worlds take a tell action" {})))
+  (let [^World branch (extend world action)
+        id (resolve-cell branch target)
+        result (scope/unwrap (net/network-cell-strongest (.-network branch) id))]
+    (when-not (scalar? (tms/distributed-base-value result))
+      (throw (ex-info "Expected a settled scalar world projection" {})))
+    (or (tms/distributed-forward-update result) result)))
 
 (defn ^:no-doc new-conflict? [^World before ^World after]
   (let [before (.-network before)
