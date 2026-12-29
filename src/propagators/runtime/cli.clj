@@ -1,13 +1,8 @@
 (ns propagators.runtime.cli
   (:require [clojure.string :as str]
-            [propagators.compiler.model.env :as env]
-            [propagators.compiler.operators.call-graph :as calls]
-            [propagators.infra.network :as net]
-            [propagators.infra.runner :as runner]
+            [propagators.runtime.api :as api]
             [propagators.runtime :as runtime]
             [propagators.runtime.project :as project]
-            [propagators.runtime.session.program :as program]
-            [propagators.runtime.session.state :as state]
             [propagators.runtime.terminal-view :as view]))
 
 (defn- writer [out]
@@ -33,18 +28,8 @@
       ":topology" (do (emit {:value {:terminal/graph (if arg
                                                       (runtime/semantic-trace @session {:label arg :direction :both})
                                                       (:graph @session))}}) nil)
-      ":calls" (let [{:keys [program/net program/env]} @session
-                     id (env/resolve-binding-id net env (symbol arg))]
-                 (when-not id (throw (ex-info "Unknown closure" {:name arg})))
-                 (let [out (state/stable-node-id :terminal/call-view id)
-                       [p n1] ((calls/p:call-graph id out) net)
-                       n2 (runner/completed-network (runner/run-network [p] n1))]
-                   (emit {:value {:terminal/graph (net/network-cell-strongest n2 out)}})
-                   nil))
-      ":undefined" (vec (for [[location {:keys [compiled]}] (:program/results @session)
-                              :when (and compiled (program/compiled-has-unresolved-application?
-                                                   compiled (:program/net @session)))]
-                          {:location location :status :unresolved-operator}))
+      ":calls" (do (emit {:value {:terminal/graph (api/inspect session {:kind :call-graph :name arg})}}) nil)
+      ":undefined" (api/inspect session {:kind :unresolved-operators})
       (throw (ex-info "Unknown terminal command" {:command op})))))
 
 (defn- run-project [file]
