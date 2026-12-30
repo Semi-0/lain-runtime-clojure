@@ -15,7 +15,7 @@ let
     : > "$HOME/output"
     {
       for ((second = 0; second < 600; second++)); do
-        if grep -Fxq ' [source: clock-1, premises: clock-1-enabled]' "$HOME/output"; then
+        if grep -Fxq ' [source: clock-1, timestamp: 1, premises: clock-1-enabled]' "$HOME/output"; then
           printf '%s\n' '(session:pause)' '(session:export-topology "topology.edn")' '(session:resume)' '(session:quit)'
           exit 0
         fi
