@@ -59,10 +59,11 @@
                                                             (map-indexed vector value)])]
                   (cond
                     (= 1 (count events))
-                    (do (vswap! remaining inc)
-                        (assoc (visit event-value depth (conj ancestors value))
-                               :logical-time (event/timestamp (first events))
-                               :support (support events)))
+                    (let [timestamp (event/timestamp (first events))]
+                      (vswap! remaining inc)
+                      (assoc (visit event-value depth (conj ancestors value))
+                             :logical-time (when (integer? timestamp) timestamp)
+                             :support (support events)))
                     kind
                     (loop [entries (seq entries) children []]
                       (if (and entries (pos? @remaining) (< depth 5))

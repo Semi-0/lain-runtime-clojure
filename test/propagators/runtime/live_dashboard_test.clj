@@ -60,7 +60,8 @@
         tree #(get-in (trace/sample @session "reading" "diagram") [:cell :value-tree])
         slot (fn [value key] (some #(when (= key (:key %)) (:value %)) (:entries value)))]
     (try
-      (loader/load-source! session "(define reading (struct 'pulse (time:forever) 'sensor
+      (loader/load-source! session "(define pulse (time:forever))
+                                    (define reading (struct 'pulse pulse 'adjusted (+ pulse 10) 'sensor
                                                            (struct 'name \"Demo\" 'labels (list \"live\"))))
                                     (define diagram (tracer:high-level reading))")
       (project/start! session)
@@ -71,6 +72,7 @@
                         (do (Thread/sleep 100) (recur (dec tries))))))
             sensor (slot (tree) "sensor")]
         (is (= "object" (:kind (tree))))
+        (is (= "object" (:kind (edn/read-string (pr-str (tree))))))
         (is (= "\"Demo\"" (:text (slot sensor "name"))))
         (is (= "\"live\"" (:text (slot (slot sensor "labels") "car"))))
         (is (number? (:numeric-value pulse)))
