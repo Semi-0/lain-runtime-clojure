@@ -10,7 +10,7 @@
 
 (def ^:private graph-port (gur/stable-node-id [:live-dashboard :trace]))
 (def ^:private node-limit 72)
-(def default-layout [["chart" "stream"] ["timeline" "dependency"] ["topology" "tree"]])
+(def default-layout [["chart" "stream"] ["timeline" "dependency"] ["topology" "tree"] ["value"]])
 (def ^:private panel-names (set (mapcat identity default-layout)))
 
 (defn- list-ids [network root limit]
@@ -40,6 +40,28 @@
                         {:supported (sort panel-names)})))
       rows)
     default-layout))
+
+(defn timeline-bindings
+  "Use declared cell names, or discover named runtime cells in the trace."
+  [state label graph]
+  (let [network (:program/net state)]
+    (if-let [root (cells/trace-cell-id-for-label state label)]
+      (let [names (mapv #(net/network-cell-strongest network %) (list-ids network root 8))]
+        (when-not (and (every? string? names) (= (count names) (count (set names))))
+          (throw (ex-info "Dashboard timeline requires distinct cell labels" {:binding label})))
+        (mapv (fn [name]
+                [(or (cells/trace-cell-id-for-label state name)
+                     (throw (ex-info "Dashboard timeline cell not found" {:label name}))) name])
+              names))
+      (let [labels (cells/labels state)]
+        (->> (concat (keys (:nodes graph)) (keys (:node-aliases graph)))
+             distinct
+             (keep (fn [id]
+                     (when (contains? (net/net-env network) id)
+                       (when-let [name (get labels id)] [id (str name)]))))
+             (sort-by (juxt second (comp pr-str first)))
+             (take 8)
+             vec)))))
 
 (defn- resolve-graph [graph]
   (let [network (nb/install-cell net/empty-net graph-port graph graph)
