@@ -16,14 +16,36 @@
     (.write out ^String text)
     (.flush out)))
 
+(defn- provenance-label [value]
+  (cond
+    (keyword? value) (subs (str value) 1)
+    (or (string? value) (symbol? value)) (str value)
+    :else (pr-str value)))
+
+(defn- versioned-label [value version]
+  (str (provenance-label value) (when (some? version) (str "@" version))))
+
 (defn- writer [out]
-  (fn [{:keys [value source premises]}]
+  (fn [{:keys [value source timestamp premises premise-epochs event-dependencies dependencies]}]
     (let [display (if-let [graph (and (map? value) (:terminal/graph value))]
                     (str/trim-newline (view/format-graph graph (:terminal/options value)))
                     (str value))
-          record (str display "\n [source: " (if (keyword? source) (name source) (or source "-"))
-                      ", premises: " (if (seq premises) (str/join ", " (sort (map name premises))) "-")
-                      "]\n")]
+          premise-names (into (set premises) (keys premise-epochs))
+          derived? (and (seq event-dependencies)
+                        (vector? source)
+                        (= :event/derived (first source)))
+          dependencies (concat (map provenance-label dependencies)
+                               (map (fn [[source timestamp]] (versioned-label source timestamp))
+                                    event-dependencies))
+          metadata (cond-> []
+                     (and (some? source) (not derived?)) (conj (str "source: " (provenance-label source)))
+                     (and (some? timestamp) (not derived?)) (conj (str "timestamp: " timestamp))
+                     (seq premise-names)
+                     (conj (str "premises: " (str/join ", " (sort (map #(versioned-label % (get premise-epochs %))
+                                                                    premise-names)))))
+                     (seq dependencies) (conj (str "dependencies: " (str/join ", " (sort (distinct dependencies))))))
+          record (str display "\n" (when (seq metadata)
+                                     (str " [" (str/join ", " metadata) "]\n")))]
       (write-output! out record))))
 
 (defn- label [arg]

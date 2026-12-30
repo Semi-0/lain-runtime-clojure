@@ -2,7 +2,9 @@
   (:require [propagators.compiler.model.operator-value :as operator]
             [propagators.infra.cells.value :as value]
             [propagators.infra.datastructures.compound-object :as obj]
+            [propagators.infra.datastructures.dependency :as dependency]
             [propagators.infra.datastructures.event :as event]
+            [propagators.infra.datastructures.tms.core :as tms]
             [propagators.infra.message :refer [message]]
             [propagators.infra.network :as net]
             [propagators.infra.network-builder :as nb]
@@ -49,6 +51,19 @@
                         (mapv #(transform-event target % (constantly replacement))
                               (facts n input)))))]})))}))
 
+(defn- print-payload [value display]
+  (let [base (tms/distributed-base-value value)
+        sources (dependency/sources base)]
+    (cond-> {:value (display (dependency/unwrap base))}
+      (seq sources) (assoc :dependencies sources)
+      (tms/distributed-value? value)
+      (assoc :premise-epochs
+             (let [states (:tms/premises (tms/tms-view (tms/distributed-slots value)))]
+               (into {} (map (fn [support]
+                               (let [premise (tms/support-premise support)]
+                                 [premise (some-> (get states premise) tms/epoch)])))
+                     (tms/distributed-supports value)))))))
+
 (defn- console-messages [network input target display]
   (let [events (facts network input)
         v (input/payload network input)
@@ -59,17 +74,26 @@
                                        :boundary/payload content :boundary/epoch epoch})))]
     (if (seq events)
       (mapv (fn [fact]
-              (let [evidence (event/fact-evidence fact)]
+              (let [source (event/source fact)
+                    timestamp (event/timestamp fact)
+                    evidence (event/fact-evidence fact)
+                    upstream (into #{}
+                                   (keep (fn [{origin :source tick :timestamp :keys [clock/label]}]
+                                           (when (and (some? origin)
+                                                      (not= [origin tick] [source timestamp]))
+                                             [(or label origin) tick])))
+                                   evidence)]
                 (request (event/source fact) (event/timestamp fact)
-                         {:source (event/source fact)
-                          :label (some :clock/label evidence)
-                          :premises (vec (distinct (mapcat :clock/premises evidence)))
-                          :value (when (event/active? fact) (display (event/event-value fact)))
-                          :active? (event/active? fact)})))
+                         (cond-> {:source source
+                                  :label (some #(when (= source (:source %)) (:clock/label %)) evidence)
+                                  :premises (vec (distinct (mapcat :clock/premises evidence)))
+                                  :active? (event/active? fact)}
+                           (seq upstream) (assoc :event-dependencies upstream)
+                           (event/active? fact) (merge (print-payload (event/event-value fact) display))))))
             events)
       (when-not (value/unusable? v)
         [(request nil (or (:runtime/commit-tick (net/net-dict-or-empty network)) 0)
-                  {:value (display v) :active? true})]))))
+                  (assoc (print-payload v display) :active? true))]))))
 
 (def console
   (unary-stage 'console:out

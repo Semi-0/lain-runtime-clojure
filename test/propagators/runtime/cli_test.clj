@@ -2,7 +2,9 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [propagators.runtime.cli :as cli]
+            [propagators.runtime.project :as project]
             [propagators.runtime.session.clients :as clients]
+            [propagators.runtime.session.clock :as clock]
             [propagators.runtime.session.program.source :as source])
   (:import [java.io File StringWriter]))
 
@@ -36,6 +38,44 @@
       (spit entry "(define loaded 8)")
       (is (= "9\n" (:out (session-output ["repl" (.getPath entry)]
                                         "(+ loaded 1)\n(session:quit)\n"))))
+      (finally (.delete entry)))))
+
+(deftest console-prints-all-active-premise-epochs
+  (let [entry (File/createTempFile "lain-premises" ".lain")]
+    (try
+      (spit entry "(define reading
+                     (let-cell [value]
+                       (premise-input 20 'calibration 3 value)
+                       (premise-input 20 'confirmation 7 value)
+                       value))
+                   (|> reading console:out)")
+      (is (= {:out "20\n [premises: calibration@3, confirmation@7]\n" :err ""}
+             (session-output ["run" (.getPath entry)] "(session:quit)\n")))
+      (finally (.delete entry)))))
+
+(deftest console-prints-contributing-sources-of-derived-events
+  (let [out (StringWriter.)]
+    ((#'cli/writer out) {:value 3
+                        :source [:event/derived :addition]
+                        :timestamp #{{:source :left :timestamp 1} {:source :right :timestamp 2}}
+                        :event-dependencies #{[:left 1] [:right 2]}
+                        :premises [:right-enabled :left-enabled]})
+    (is (= "3\n [premises: left-enabled, right-enabled, dependencies: left@1, right@2]\n"
+           (str out)))))
+
+(deftest console-prints-clock-provenance-and-omits-empty-metadata
+  (let [entry (File/createTempFile "lain-console" ".lain")]
+    (try
+      (spit entry (str "(|> 42 console:out)\n"
+                       "(define pulse (time:in 60000))\n"
+                       "(-> pulse (console:echo \"hello\"))\n"))
+      (with-redefs [project/start! (fn [session]
+                                    (let [id (first (keys (:clock/subscriptions @session)))]
+                                      (clock/tick-clock! session id (constantly 1000))))]
+        (let [{:keys [out err]} (session-output ["run" (.getPath entry)] "(session:quit)\n")]
+          (is (= ["42" "hello" " [source: clock-1, timestamp: 1, premises: clock-1-enabled]"]
+                 (take 3 (str/split-lines out))))
+          (is (str/blank? err))))
       (finally (.delete entry)))))
 
 (deftest repl-reports-incomplete-forms-at-eof

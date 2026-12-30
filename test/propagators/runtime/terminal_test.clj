@@ -38,7 +38,8 @@
     (clock/tick-clock! session source (constantly 1000))
     (clock/tick-clock! session source (constantly 2000))
     (is (= ["let's all love lain" "let's all love lain"] (mapv :value @output)))
-    (is (= [[:clock-1-enabled] [:clock-1-enabled]] (mapv :premises @output)))))
+    (is (= [[:clock-1-enabled] [:clock-1-enabled]] (mapv :premises @output)))
+    (is (= [1 2] (mapv :timestamp @output)))))
 
 (deftest project-source-starts-effects-through-the-session-extension
   (let [tick (promise)
@@ -51,7 +52,7 @@
                                  (define frames (trace:downstream-retained starter))
                                  (|> starter (event:substitute 7) console:out)"})]
         (is (nil? (:error submitted)))
-        (is (= {:source :starter :value 7 :premises [:starter-enabled]}
+        (is (= {:source :starter :timestamp 1 :value 7 :premises [:starter-enabled]}
                (deref tick 5000 nil)))
         (is (seq (:trace/results @session)))
         (is (empty? (get-in @session [:xr :effects]))))

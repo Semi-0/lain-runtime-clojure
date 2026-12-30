@@ -105,6 +105,20 @@ terminal with `lain-renderer` on your search path for a drawing.
     console:out)
 ```
 
+Each greeting is followed by the clock source, its event timestamp, and its
+supporting premise.
+
+```text
+let's all love lain
+ [source: clock-1, timestamp: 1, premises: clock-1-enabled]
+```
+
+The timestamp is a logical counter local to the source. When multiple
+events support an output, their source timestamps appear under
+`dependencies`. Truth-maintained values print each active supporting
+premise with its epoch, such as `calibration@3`. Plain values print on
+their own.
+
 The two inputs to `console:echo` are the named clock cell and the greeting
 literal. The drawing shows `time:forever` feeding `pulse`, with arrows from
 both inputs to `console:echo`. The preset captures the connected top-level
