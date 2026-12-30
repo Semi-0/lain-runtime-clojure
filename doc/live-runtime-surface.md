@@ -64,7 +64,7 @@ Another block can request a live upstream trace:
 
 ```clojure
 (def g)
-(trace a :upstream g)
+(trace a 'upstream g)
 ```
 
 Later blocks can add relationships:

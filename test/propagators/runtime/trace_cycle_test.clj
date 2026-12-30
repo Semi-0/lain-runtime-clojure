@@ -41,7 +41,7 @@
         seeded (-> (:program/net state) (nb/install-cell root 42 42)
                    (nb/install-cell context :context :context)
                    (nb/install-cell arg root root)
-                   (nb/install-cell direction :both :both))
+                   (nb/install-cell direction 'both 'both))
         [_ active] ((prop/construct-propagator p :test/noop
                       (prop/concrete-propagator (fn [_ _ _] [])) [root] []) seeded)
         queries (atom [])
@@ -58,9 +58,9 @@
                               (observation/snapshot-node-info snapshot id)))))]
           (one-time/run-flat-gur-once active context closure-id [arg direction]
                                       (one-time/compound-projection) out))]
-    (is (= #{root p} (set (get-in result [:value :trace/nodes]))))
-    (is (= 2 (count (get-in result [:value :trace/nodes]))))
-    (is (= #{[root p] [p root]} (set (get-in result [:value :trace/edges]))))
+    (is (= #{root p} (set (get-in result [:value 'trace/nodes]))))
+    (is (= 2 (count (get-in result [:value 'trace/nodes]))))
+    (is (= #{[root p] [p root]} (set (get-in result [:value 'trace/edges]))))
     (is (= {root 1 p 1} (frequencies @queries)))
     (is (:temporary-net-disposed? result))
     (is (not (contains? (net/net-env active) out)))

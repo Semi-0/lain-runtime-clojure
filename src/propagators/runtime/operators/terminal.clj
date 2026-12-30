@@ -113,7 +113,11 @@
                            (keep (fn [key]
                                    (when-let [id (and arg (obj/existing-slot-cell-id network (symbol key) arg))]
                                      (let [v (input/payload network id)]
-                                       (when-not (value/unusable? v) [key v])))))
+                                       (when-not (value/unusable? v)
+                                         [key (if (and (symbol? v)
+                                                       (#{:layout :routing :arrow-position} key))
+                                                (keyword v)
+                                                v)])))))
                            view/layout-option-keys)]
             {:messages [(message out
                                  (unary-stage

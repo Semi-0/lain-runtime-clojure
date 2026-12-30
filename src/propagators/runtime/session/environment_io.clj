@@ -246,10 +246,10 @@
                         {:order (block-model/next-global-order runtime-state)
                          :origin (.getPath canonical)
                          :form (list 'load-primitive-environment
-                                     (.getPath canonical) entry revision)
+                                     (.getPath canonical) (list 'quote (symbol entry)) revision)
                          :source (pr-str
                                   (list 'load-primitive-environment
-                                        (.getPath canonical) entry revision))}))
+                                        (.getPath canonical) (list 'quote (symbol entry)) revision))}))
      :receipt {:status :loaded
                :canonical-path (.getPath canonical)
                :digest digest
@@ -388,7 +388,7 @@
 (defn- environment-source-forms
   [runtime-state mode]
   (let [imports (map (fn [{:keys [file entry revision]}]
-                       (list 'load-primitive-environment file entry revision))
+                       (list 'load-primitive-environment file (list 'quote (symbol entry)) revision))
                      (:environment/primitive-imports runtime-state))
         blocks (block-model/source-blocks runtime-state)
         projected

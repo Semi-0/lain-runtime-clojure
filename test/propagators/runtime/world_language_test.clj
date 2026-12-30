@@ -28,8 +28,8 @@
                     (define w (world:current))
                     (define forks (world:alternatives w (data:vector (tell x 1) (tell x 2))))
                     (data:vector (world:once w (tell x 3) (cell:reference squared))
-                      (data:get (world:observe (data:get forks 1) (cell:reference squared)) :value)
-                      (data:get (world:inspect w (cell:reference x)) :status)))")
+                      (data:get (world:observe (data:get forks 1) (cell:reference squared)) 'value)
+                      (data:get (world:inspect w (cell:reference x)) 'status)))")
       (let [session (project/open-project {:file entry})]
         (try
           (let [{:keys [program/net compiled]} @session

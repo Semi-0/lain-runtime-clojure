@@ -54,7 +54,7 @@
 (def visitor
   "(define visit
      (network (xs)
-       (let [empty? (= xs :compiler-2/list-empty)]
+       (let [empty? (= xs (list))]
          (when (switch true (not empty?))
            (emit (car xs))
            (visit (cdr xs)))

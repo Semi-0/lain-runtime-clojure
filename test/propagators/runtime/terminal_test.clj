@@ -47,7 +47,7 @@
     (try
       (let [submitted (project/submit-source!
                        session
-                       {:source "(define starter (time:in 100 (struct 'source :starter)))
+                       {:source "(define starter (time:in 100 (struct 'source 'starter)))
                                  (define frames (trace:downstream-retained starter))
                                  (|> starter (event:substitute 7) console:out)"})]
         (is (nil? (:error submitted)))
@@ -80,8 +80,8 @@
                                        :console-writer #(swap! output conj %)})]
     (loader/load-source!
      session "(let-cell [g]
-                (trace fast :both g)
-                (|> g (visualize (struct 'layout :stress 'stress-node-spacing 2.2))
+                (trace fast 'both g)
+                (|> g (visualize (struct 'layout 'stress 'stress-node-spacing 2.2))
                     console:out))")
     (is (some #(= 2.2 (get-in % [:value :terminal/options :stress-node-spacing]))
               @output))))
@@ -99,7 +99,7 @@
 (deftest retained-and-live-traces-use-native-subscriptions
   (let [session (project/open-project {:file "examples/clocks.lain"})]
     (loader/load-source! session "(define retained (trace:downstream-retained fast))
-                                  (define live (trace:observe-live slow :downstream))")
+                                  (define live (trace:observe-live slow 'downstream))")
     (let [traces (filter (comp :changes-only? val) (:trace/subscriptions @session))]
       (is (= #{true false} (set (map (comp :retained? val) traces))))
       (is (every? #(= :downstream (get-in (val %) [:request :direction])) traces)))))
@@ -131,7 +131,7 @@
         loaded (loader/load-source!
                 session
                 "(let-cell [value]
-                   (define reading (struct (quote unit) :celsius))
+                   (define reading (struct (quote unit) 'celsius))
                    (p:slot 'temperature value reading)
                    (-> 42 value)
                    (|> reading (slot 'temperature) console:out))")]

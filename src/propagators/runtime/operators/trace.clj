@@ -52,7 +52,8 @@
 (defn- trace-messages
   [network graph-id outbox-id source-id direction-id target-id]
   (let [direction (if direction-id
-                    (net/network-cell-strongest network direction-id)
+                    (let [name (data/payload (net/network-cell-strongest network direction-id))]
+                      (when (symbol? name) (keyword name)))
                     :upstream)
         graph (net/network-cell-strongest network graph-id)
         source-value (net/network-cell-strongest network source-id)
@@ -82,7 +83,9 @@
                 (let [source-id (first inputs)
                       graph (net/network-cell-strongest network (peek inputs))
                       source (net/network-cell-strongest network source-id)
-                      direction (or direction (net/network-cell-strongest network (second inputs)))]
+                      direction (or direction
+                                    (let [name (data/payload (net/network-cell-strongest network (second inputs)))]
+                                      (if (symbol? name) (keyword name) name)))]
                   (when (and (not (value/unusable? graph))
                              (not (value/unusable? direction)))
                     (when-not (#{:upstream :downstream :both} direction)

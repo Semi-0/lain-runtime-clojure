@@ -66,11 +66,14 @@ primitive, `(|> (demo:greeting) console:out)` prints its value.
 
 To control the drawing, connect the tracer to a visualizer stage explicitly:
 
-```clojure
+```lain
 (let-cell [graph]
-  (trace fast :both graph)
+  (trace fast 'both graph)
   (|> graph
-      (visualize (struct 'layout :stress 'stress-node-spacing 2.2))
+      (visualize
+        (struct
+          'layout 'stress
+          'stress-node-spacing 2.2))
       console:out))
 ```
 

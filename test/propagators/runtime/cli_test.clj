@@ -19,13 +19,13 @@
         (session-output [] (str "; a comment\n"
                                 "(define answer\n  (+ 40 2))\n"
                                 "answer\n"
-                                "(+ answer 1) false nil :ready\n"
+                                "(+ answer 1) false nil 'ready\n"
                                 "(define later)\nlater\n"
                                 "{:invalid :map}\n"
                                 "(+ 1 ]\n"
                                 "(+ 2 3)\n"
                                 "(session:quit)\n"))]
-    (is (= ["42" "43" "false" "nil" ":ready" "<pending>" "5"]
+    (is (= ["42" "43" "false" "nil" "ready" "<pending>" "5"]
            (str/split-lines out)))
     (is (str/includes? err "Lain does not support map literals"))
     (is (str/includes? err "Unmatched delimiter"))))
@@ -46,12 +46,12 @@
 (deftest repl-accepts-a-quote-across-lines-and-rejects-keyword-fields
   (let [{:keys [out err]}
         (session-output [] (str "'\nfield\n"
+                                ":old-field\n"
                                 "(struct :old-field 1)\n"
                                 "(slot :old-field)\n"
                                 "(session:quit)\n"))]
     (is (= "field\n" out))
-    (is (str/includes? err "struct requires distinct symbol keys"))
-    (is (str/includes? err "slot requires a symbol key"))))
+    (is (= 3 (count (re-seq #"Lain does not support keyword literals. Use 'old-field." err))))))
 
 (deftest runtime-does-not-inspect-or-rewrite-quoted-code
   (is (not (source/trace-form? "'(trace name result)")))

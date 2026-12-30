@@ -670,16 +670,16 @@
 (deftest compiler-2-main-compiles-with-default-behavior-tms-env
   (let [compiled (main/compile-source-with-behavior-tms
                   "(let-cell [out]
-                     (premise-input :yes :from-main-entry 0 out)
+                     (premise-input 'yes 'from-main-entry 0 out)
                      out)")
         n (run-compiled compiled)]
-    (is (= :yes (distributed-current-value n (:cell compiled))))
+    (is (= 'yes (distributed-current-value n (:cell compiled))))
     (is (contains? (distributed-slot-keys n (:cell compiled))
                    (tms/premise-slot-key :from-main-entry 0)))))
 
 (deftest compiler-2-known-tms-operator-declares-primitive-topology
   (let [compiled (main/compile-source-with-behavior-tms
-                  "(let-cell [out] (define premise :static/premise) (define epoch 0) (premise-retract premise epoch out) out)")
+                  "(let-cell [out] (define premise 'static/premise) (define epoch 0) (premise-retract premise epoch out) out)")
         applications (compiler-app/application-topologies (:net compiled))
         n (run-compiled compiled)]
     (is (= 1 (count applications)))
@@ -721,7 +721,7 @@
 
 #_(deftest compiler-2-behavior-cell-can-use-slot-based-merge-closure
   (let [compiled (main/compile-source-with-behavior-tms
-                  "(let-cell [events retained out] (define retain-latest-slot (network [acc next out] (-> (let-cell [events* slot value next-events full] (behavior-state-events acc events*) (p:slot :slot slot next) (p:slot :value value next) (behavior-assoc-event events* slot value next-events) (behavior-state-from-events next-events full) (behavior-retain-last full 1 out)) out) (list out))) (behavior-event 6 2 events) (behavior-event 8 3 events) (behavior-cell events (behavior-empty-state) retain-latest-slot retained) (<-> (be:+ retained retained) out) out)"
+                  "(let-cell [events retained out] (define retain-latest-slot (network [acc next out] (-> (let-cell [events* slot value next-events full] (behavior-state-events acc events*) (behavior-update-tick next slot) (behavior-update-value next value) (behavior-assoc-event events* slot value next-events) (behavior-state-from-events next-events full) (behavior-retain-last full 1 out)) out) (list out))) (behavior-event 6 2 events) (behavior-event 8 3 events) (behavior-cell events (behavior-empty-state) retain-latest-slot retained) (<-> (be:+ retained retained) out) out)"
                   {:net (behavior-tms-protocol-net)})
         n (run-compiled compiled)]
     (is (= 6 (behavior-current-value n (:cell compiled))))
@@ -1883,7 +1883,7 @@
       (is (= 9 (strongest result-net (:cell compiled)))))))
 
 (deftest compile-2-switch-preserves-distributed-tms-through-forward-sync
-  (let [compiled (compile-source "(let-cell [a gated out] (define value 2) (define premise :switch/source) (define epoch 0) (premise-input value premise epoch a) (switch a true gated) (-> gated out) out)"
+  (let [compiled (compile-source "(let-cell [a gated out] (define value 2) (define premise 'switch/source) (define epoch 0) (premise-input value premise epoch a) (switch a true gated) (-> gated out) out)"
                                  (selected-default-env
                                   'premise-input
                                   'switch
@@ -2263,16 +2263,16 @@
                       'tms-insert
                       (tms-insert-fact-operator)
                       0)
-        compiled (compile-source "(let-cell [] (define value :yes) (define premise :from-pair) (define tms) (define pair (cons value premise)) (tms-insert tms (car pair) (cdr pair)) tms)"
+        compiled (compile-source "(let-cell [] (define value 'yes) (define premise 'from-pair) (define tms) (define pair (cons value premise)) (tms-insert tms (car pair) (cdr pair)) tms)"
                                  env)
         n0 (run-compiled compiled)
         result-id (addressed-cell-id n0 (:cell compiled))
         view (reducer/reduced-result (strongest n0 result-id))]
-    (is (= #{:from-pair} (tms/active-premises view)))
-    (is (= :yes (tms/proposition-value view :answer)))
-    (is (= #{(tms/claim-slot-key [:insert :from-pair])
-             (tms/premise-slot-key :from-pair 0)
-             (tms/latest-premise-slot-key :from-pair)}
+    (is (= #{'from-pair} (tms/active-premises view)))
+    (is (= 'yes (tms/proposition-value view :answer)))
+    (is (= #{(tms/claim-slot-key [:insert 'from-pair])
+             (tms/premise-slot-key 'from-pair 0)
+             (tms/latest-premise-slot-key 'from-pair)}
            (set (keys (reducer/reducer-slots
                        (net/network-cell-content n0 result-id))))))))
 
@@ -2288,7 +2288,7 @@
                                (tms-premise-epoch-operator false)
                                0))
         setup (compile-source
-                    "(let-cell [] (define p-one :definition/plus-one) (define p-ten :definition/plus-ten) (define one-believe 0) (define ten-believe 0) (define tms) (premise-out tms 6 p-one) (premise-out tms 15 p-ten) (believe-premise p-one one-believe tms) (believe-premise p-ten ten-believe tms) tms)"
+                    "(let-cell [] (define p-one 'definition/plus-one) (define p-ten 'definition/plus-ten) (define one-believe 0) (define ten-believe 0) (define tms) (premise-out tms 6 p-one) (premise-out tms 15 p-ten) (believe-premise p-one one-believe tms) (believe-premise p-ten ten-believe tms) tms)"
                     base-env
                     {:net net/empty-net})
         n0 (run-compiled setup)
@@ -2296,12 +2296,12 @@
         tms-id (env/resolve-binding-id n0 env0 'tms)
         view0 (reducer/reduced-result (strongest n0 tms-id))]
     (is (= value/contradiction (tms/proposition-value view0 :answer)))
-    (is (= #{(tms/claim-slot-key [:insert :definition/plus-one])
-             (tms/claim-slot-key [:insert :definition/plus-ten])
-             (tms/premise-slot-key :definition/plus-one 0)
-             (tms/premise-slot-key :definition/plus-ten 0)
-             (tms/latest-premise-slot-key :definition/plus-one)
-             (tms/latest-premise-slot-key :definition/plus-ten)}
+    (is (= #{(tms/claim-slot-key [:insert 'definition/plus-one])
+             (tms/claim-slot-key [:insert 'definition/plus-ten])
+             (tms/premise-slot-key 'definition/plus-one 0)
+             (tms/premise-slot-key 'definition/plus-ten 0)
+             (tms/latest-premise-slot-key 'definition/plus-one)
+             (tms/latest-premise-slot-key 'definition/plus-ten)}
            (set (keys (reducer/reducer-slots
                        (net/network-cell-content n0 tms-id))))))))
 
@@ -2520,14 +2520,14 @@
                      (with-binding 'claim-left
                                (tms-claim-operator :left
                                                    :shared
-                                                   [(tms/support :premise/left
+                                                   [(tms/support 'premise/left
                                                                  :claim
                                                                  :left)])
                                0)
                      (with-binding 'claim-right
                                (tms-claim-operator :right
                                                    :shared
-                                                   [(tms/support :premise/right
+                                                   [(tms/support 'premise/right
                                                                  :claim
                                                                  :right)])
                                0))
@@ -2535,7 +2535,7 @@
                        (let [compiled (compile-source source env {:net network})]
                          [compiled (run-compiled compiled)]))
         [setup n0] (compile-step
-                    "(let-cell [] (define p-left :premise/left) (define p-right :premise/right) (define tms) (believe-premise p-left 0 tms) (believe-premise p-right 0 tms) (claim-left 28 tms) (claim-right 36 tms) tms)"
+                    "(let-cell [] (define p-left 'premise/left) (define p-right 'premise/right) (define tms) (believe-premise p-left 0 tms) (believe-premise p-right 0 tms) (claim-left 28 tms) (claim-right 36 tms) tms)"
                     base-env
                     net/empty-net)
         env0 (compiled-result-env setup)
@@ -2552,14 +2552,14 @@
     (is (= 36 (tms/proposition-value view1 :shared)))
     (is (contains? (set (keys (reducer/reducer-slots
                                (net/network-cell-content n1 tms-id))))
-                   (tms/premise-slot-key :premise/left 1)))))
+                   (tms/premise-slot-key 'premise/left 1)))))
 
 (deftest compiler-2-distributed-tms-premises-flow-through-chain
   (let [compile-step (fn [source env network]
                        (let [compiled (compile-source source env {:net network})]
                          [compiled (run-compiled compiled)]))
         [setup n0] (compile-step
-                    "(let-cell [a f] (define pa :premise/a) (define pa0 0) (premise-input 8 pa pa0 a) (-> a f) f)"
+                    "(let-cell [a f] (define pa 'premise/a) (define pa0 0) (premise-input 8 pa pa0 a) (-> a f) f)"
                     (selected-default-env
                      'premise-input 'premise-retract '->)
                     (tms-distributed-protocol-net))
@@ -2584,7 +2584,7 @@
 (deftest compiler-2-distributed-tms-wraps-network-declaration-closure
   (let [setup
         (compile-source
-         "(let-cell [a out] (define value 8) (define premise :premise/a) (define epoch 0) (premise-input value premise epoch a) (define identity (network [a] a)) (define tms-identity (tms-closure identity)) (-> (tms-identity a) out) out)"
+         "(let-cell [a out] (define value 8) (define premise 'premise/a) (define epoch 0) (premise-input value premise epoch a) (define identity (network [a] a)) (define tms-identity (tms-closure identity)) (-> (tms-identity a) out) out)"
          (h/default-bindings)
          (tms-distributed-protocol-net))
         n0 (run-compiled setup)
@@ -2597,9 +2597,9 @@
 (deftest compiler-2-shadowed-premise-closures-preserve-both-claims
   (let [compiled (compile-source
                   "(let-cell [out] (define identity (network (x) x))
-                     (define op (premise-closure (network (f x) (f x)) :definition/plus-one 0))
+                     (define op (premise-closure (network (f x) (f x)) 'definition/plus-one 0))
                      (-> (op identity 6) out)
-                     (let [op (premise-closure (network (f x) (f x)) :definition/plus-ten 0)]
+                     (let [op (premise-closure (network (f x) (f x)) 'definition/plus-ten 0)]
                        (-> (op identity 15) out)) out)"
                   (h/default-bindings) (tms-distributed-protocol-net))
         network (run-compiled compiled)
@@ -2610,9 +2610,9 @@
 
 (deftest compiler-2-distributed-premise-closure-marks-network-output
   (let [compiled (compile-source
-                  "(let-cell [x out] (premise-input 5 :premise/input 0 x)
+                  "(let-cell [x out] (premise-input 5 'premise/input 0 x)
                      (define inc (network (x) (+ x 1)))
-                     (define apply-inc (premise-closure (network (f x) (f x)) :premise/definition 0))
+                     (define apply-inc (premise-closure (network (f x) (f x)) 'premise/definition 0))
                      (-> (apply-inc inc x) out) out)"
                   (h/default-bindings) (tms-distributed-protocol-net))
         network (run-compiled compiled)
@@ -2633,7 +2633,7 @@
                        (let [compiled (compile-source source env {:net network})]
                          [compiled (run-compiled compiled)]))
         [setup n0] (compile-step
-                    "(let-cell [a b out] (define p-left :premise/left) (define p-right :premise/right) (define p-left0 0) (define p-right0 0) (premise-content-input left-source p-left p-left0 a) (premise-content-input right-source p-right p-right0 b) (<-> (be:+ a b) out) out)"
+                    "(let-cell [a b out] (define p-left 'premise/left) (define p-right 'premise/right) (define p-left0 0) (define p-right0 0) (premise-content-input left-source p-left p-left0 a) (premise-content-input right-source p-right p-right0 b) (<-> (be:+ a b) out) out)"
                     env
                     n2)
         env0 (compiled-result-env setup)

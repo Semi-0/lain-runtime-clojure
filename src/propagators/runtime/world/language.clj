@@ -69,7 +69,17 @@
   (let [lineage (if (world/world? w) (world/lineage w) w)]
     (-> lineage
         (update :action historical-action)
-        (update :parent #(or % :none)))))
+        (update :parent #(or % 'none)))))
+
+(defn- host-action [action]
+  (if (and (map? action) (symbol? (:op action)))
+    (update action :op keyword)
+    action))
+
+(defn- record-value [& fields]
+  (when (odd? (count fields))
+    (throw (ex-info "data:record expects field/value pairs" {})))
+  (into {} (map (fn [[key value]] [(keyword key) value])) (partition 2 fields)))
 
 (defn- bindings []
   (into [['world:root (env/cell-binding root-id)]
@@ -78,16 +88,16 @@
          ['cell:reference (node-operator 'cell:reference 1 (fn [_ [id]] id))]
          ['world:observe (target-operator 'world:observe 2 world/observe)]
          ['world:inspect (target-operator 'world:inspect 2 world/inspect)]
-         ['world:once (target-operator 'world:once 3 world/once-content)]
-         ['world:extend (snapshot-operator 'world:extend world/extend)]
+         ['world:once (target-operator 'world:once 3 #(world/once-content %1 (host-action %2) %3))]
+         ['world:extend (snapshot-operator 'world:extend #(world/extend %1 (host-action %2)))]
          ['world:join (snapshot-operator 'world:join situation/join-worlds)]
          ['situation:initial (snapshot-operator 'situation:initial situation/initial)]
-         ['situation:child (snapshot-operator 'situation:child situation/extend)]
-         ['situation:replay (snapshot-operator 'situation:replay situation/replay)]
+         ['situation:child (snapshot-operator 'situation:child #(situation/extend %1 (host-action %2)))]
+         ['situation:replay (snapshot-operator 'situation:replay #(situation/replay %1 (mapv host-action %2)))]
          ['situation:join (snapshot-operator 'situation:join situation/join)]]
         (map (fn [[sym f]] [sym (basis/primitive-operator f)]))
         [['world:lineage lineage]
-         ['world:action? world/valid-action?]
+         ['world:action? #(world/valid-action? %1 (host-action %2))]
          ['world:evaluate world/evaluate]
          ['world:diff world/diff]
          ['world:source world/sources]
@@ -95,14 +105,14 @@
          ['define-action #(world/definition-action :define %1 %2)]
          ['rewrite-action #(world/definition-action :rewrite %1 %2)]
          ['situation:world situation/world-of]
-         ['situation:parent #(or (situation/parent %) :none)]
+         ['situation:parent #(or (situation/parent %) 'none)]
          ['situation:action #(historical-action (situation/action %))]
          ['situation:actions situation/actions]
-         ['situation:possible? situation/possible?]
+         ['situation:possible? #(situation/possible? %1 (host-action %2))]
          ['situation:root-id situation/root-id]
          ['situation:failure? situation/failure?]
-         ['data:get #(get %1 %2 :none)]
-         ['data:record hash-map]
+         ['data:get #(get %1 (if (symbol? %2) (keyword %2) %2) 'none)]
+         ['data:record record-value]
          ['data:vector vector]
          ['data:add conj]
          ['data:count count]

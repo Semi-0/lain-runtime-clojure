@@ -87,7 +87,7 @@
   {:op :tell :cell target :value value})
 
 (defn- scalar? [v]
-  (and (or (number? v) (string? v) (boolean? v) (keyword? v))
+  (and (or (number? v) (string? v) (boolean? v) (keyword? v) (symbol? v))
        (not (value/unusable? v))))
 
 (defn- normalized-action [world {:keys [op cell value] :as action}]

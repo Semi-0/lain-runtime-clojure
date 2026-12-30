@@ -21,8 +21,8 @@
         :else
         (let [head (obj/existing-slot-cell-id network :car id)
               tail (obj/existing-slot-cell-id network :cdr id)]
-          (if (and head (keyword? (input/payload network head)) tail)
-            (recur tail (conj seen id) (conj names (input/payload network head)))
+          (if (and head (symbol? (input/payload network head)) tail)
+            (recur tail (conj seen id) (conj names (keyword (input/payload network head))))
             names))))))
 
 (defn- clock-message [network interval-id options-id target]
@@ -36,12 +36,12 @@
                                     (input/payload network cell)))
             names (if options-id (named-premises network options-id) [])
             id [:terminal/clock target]]
-        (when (and options-id label (not (keyword? label)))
-          (throw (ex-info "Clock options require a keyword source" {})))
+        (when (and options-id label (not (symbol? label)))
+          (throw (ex-info "Clock options require a quoted symbol source" {})))
         (boundary/outbox-message id (update (boundary/clock-subscribe-request
                             id target interval (premise/binding-contexts network target))
                            :boundary/payload assoc
-                           :label label :premises names))))))
+                           :label (some-> label keyword) :premises names))))))
 
 (def clock-operator
   (operator/operator-closure

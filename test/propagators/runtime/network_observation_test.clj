@@ -68,13 +68,13 @@
         (apply-observer net (observation/neighbors-operator) a)
         prop-result
         (apply-observer net (observation/neighbors-operator) p)]
-    (is (= {:node/id a
-            :node/inputs []
-            :node/outputs [p]}
+    (is (= {'node/id a
+            'node/inputs []
+            'node/outputs [p]}
            (:value cell-result)))
-    (is (= {:node/id p
-            :node/inputs [a]
-            :node/outputs [b]}
+    (is (= {'node/id p
+            'node/inputs [a]
+            'node/outputs [b]}
            (:value prop-result)))))
 
 (deftest trace-neighbors-observes-extended-output-edges
@@ -86,9 +86,9 @@
         reciprocal (:value (apply-observer extended
                              (observation/neighbors-operator) member))]
     ;; This is the same compound-valued primitive used by the Lain tracer.
-    (is (= [b] (:node/outputs before)))
-    (is (= #{b member} (set (:node/outputs after))))
-    (is (= [p] (:node/inputs reciprocal)))
+    (is (= [b] (get before 'node/outputs)))
+    (is (= #{b member} (set (get after 'node/outputs))))
+    (is (= [p] (get reciprocal 'node/inputs)))
     (is (value/nothing? (net/network-cell-strongest extended member)))
     (is (= #{b} (:outputs (get (net/net-graph net) p))))
     (is (= (net/net-relationship net) (net/net-relationship extended)))))
@@ -119,7 +119,7 @@
           (observation/neighbors-operator)
           root))]
     (is (= (vec (sort-by pr-str targets))
-           (:node/outputs observed)))))
+           (get observed 'node/outputs)))))
 
 (deftest node-info-is-a-compound-projection
   (let [{:keys [net a p]} (id-network)
@@ -135,10 +135,10 @@
           net
           (observation/node-info-operator)
           a))]
-    (is (= p (:node/id observed)))
-    (is (= :propagator (:node/kind observed)))
-    (is (= :test/id (:node/name observed)))
-    (is (= value/nothing (:node/name unnamed)))))
+    (is (= p (get observed 'node/id)))
+    (is (= :propagator (get observed 'node/kind)))
+    (is (= :test/id (get observed 'node/name)))
+    (is (= value/nothing (get unnamed 'node/name)))))
 
 (deftest unknown-node-produces-contradiction
   (let [{:keys [net]} (id-network)
@@ -261,12 +261,12 @@
                    (nb/install-cell root 42 42)
                    (nb/install-cell context-id :context :context)
                    (nb/install-cell root-argument root root)
-                   (nb/install-cell direction :both :both))
+                   (nb/install-cell direction 'both 'both))
         result (one-time/run-flat-gur-once active context-id closure-id
                                           [root-argument direction]
                                           (one-time/compound-projection) result-id)]
-    (is (= root (get-in result [:value :trace/root])))
-    (is (= [root] (get-in result [:value :trace/nodes])))
-    (is (= [] (get-in result [:value :trace/edges])))
+    (is (= root (get-in result [:value 'trace/root])))
+    (is (= [root] (get-in result [:value 'trace/nodes])))
+    (is (= [] (get-in result [:value 'trace/edges])))
     (is (:temporary-net-disposed? result))
     (is (not (contains? (net/net-env active) result-id)))))
