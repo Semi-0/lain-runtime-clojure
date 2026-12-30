@@ -20,7 +20,7 @@
                                 "(define answer\n  (+ 40 2))\n"
                                 "answer\n"
                                 "(+ answer 1) false nil 'ready\n"
-                                "(define later)\nlater\n"
+                                "(define later (let-cell [port] port))\nlater\n"
                                 "{:invalid :map}\n"
                                 "(+ 1 ]\n"
                                 "(+ 2 3)\n"

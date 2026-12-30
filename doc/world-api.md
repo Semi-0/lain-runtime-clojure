@@ -59,7 +59,7 @@ old research module linker and its proof vocabulary are outside this port.
 
 (def session (lain/create-session {}))
 (runtime/extend-source!
- session {:source "(define a) (define b) (define sum (+ a b))"})
+ session {:source "(define a (let-cell [port] port)) (define b (let-cell [port] port)) (define sum (+ a b))"})
 
 (def origin (lain/capture-world session))
 (def left (lain/extend-world origin (lain/world-tell 'a 2)))

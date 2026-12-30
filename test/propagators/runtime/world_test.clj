@@ -12,7 +12,7 @@
     session))
 
 (deftest snapshots-isolate-branches-and-retain-native-support
-  (let [session (session-with "(define a) (define b) (define sum (+ a b))")
+  (let [session (session-with "(define a (let-cell [port] port)) (define b (let-cell [port] port)) (define sum (+ a b))")
         before @session
         root (api/capture-world session)
         a (:cell (api/observe-world root 'a))
@@ -50,7 +50,7 @@
     (is (= a (:cell (api/inspect-world (api/spawn-world root) a))))))
 
 (deftest world-excludes-later-live-session-revisions
-  (let [session (session-with "(define x)")
+  (let [session (session-with "(define x (let-cell [port] port))")
         before (api/capture-world session)]
     (runtime/extend-source! session {:source "(-> 6 x) (define newer (+ x 1))"})
     (let [after (api/capture-world session)]
@@ -66,7 +66,7 @@
   (let [source-file (java.io.File/createTempFile "lain-world-boundary" ".lain")
         written (atom [])]
     (try
-      (spit source-file "(define x) (|> x console:out)")
+      (spit source-file "(define x (let-cell [port] port)) (|> x console:out)")
       (let [session (api/open-project {:file source-file :console-writer #(swap! written conj %)})
             before @session
             snapshot (api/capture-world session)]
@@ -78,7 +78,7 @@
       (finally (.delete source-file)))))
 
 (deftest situations-retain-actions-and-test-current-observations
-  (let [root (-> (session-with "(define a) (define b) (define sum (+ a b))")
+  (let [root (-> (session-with "(define a (let-cell [port] port)) (define b (let-cell [port] port)) (define sum (+ a b))")
                  api/capture-world api/initial-situation)
         first-step (api/extend-situation root (api/world-tell 'a 6))
         spawn (api/extend-situation first-step {:op :spawn})
@@ -99,7 +99,7 @@
     (is (identical? root (api/replay-situation root [])))))
 
 (deftest join-replays-and-checks-both-branches
-  (let [root (-> (session-with "(define a) (define b) (define sum (+ a b))")
+  (let [root (-> (session-with "(define a (let-cell [port] port)) (define b (let-cell [port] port)) (define sum (+ a b))")
                  api/capture-world api/initial-situation)
         a (api/extend-situation root (api/world-tell 'a 2))
         b (api/extend-situation root (api/world-tell 'b 3))
@@ -116,7 +116,7 @@
     (is (= :incompatible (api/join-situations root a b [(api/observe-situation other-a 'a)])))
     (is (= :incompatible (api/join-situations a a b))))
   (testing "different input cells can cause a contradiction in a shared output"
-    (let [root (-> (session-with "(define a) (define b) (define shared) (-> a shared) (-> b shared)")
+    (let [root (-> (session-with "(define a (let-cell [port] port)) (define b (let-cell [port] port)) (define shared (let-cell [port] port)) (-> a shared) (-> b shared)")
                    api/capture-world api/initial-situation)
           a (api/extend-situation root (api/world-tell 'a 1))
           b (api/extend-situation root (api/world-tell 'b 2))]
