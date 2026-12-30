@@ -1,0 +1,50 @@
+(ns propagators.runtime.live-dashboard-test
+  (:require [clojure.edn :as edn]
+            [clojure.test :refer [deftest is]]
+            [propagators.runtime.live-dashboard :as dashboard]
+            [propagators.runtime.project :as project]
+            [propagators.runtime.session.file-loader :as loader])
+  (:import [java.nio.file Files]
+           [java.nio.file.attribute FileAttribute]))
+
+(defn- wait-for-view [file ready?]
+  (loop [tries 80]
+    (let [view (edn/read-string (slurp file :encoding "UTF-8"))]
+      (cond
+        (ready? view) view
+        (pos? tries) (do (Thread/sleep 100) (recur (dec tries)))
+        :else (throw (ex-info "Live dashboard view did not reach the expected state" {}))))))
+
+(deftest publishes-evidence-and-a-live-topology-change
+  (let [path (Files/createTempFile "lain-view-test-" ".edn" (make-array FileAttribute 0))
+        file (.toFile path)
+        session (project/open-project {:console-writer (fn [_])})
+        labels #(mapv :label (get-in % [:views :topology :nodes]))]
+    (try
+      (loader/load-source! session "(define beat (time:forever))
+                                    (define diagram (trace:observe-live beat 'both))
+                                    (define custom-layout (list (list \"stream\") (list \"timeline\" \"tree\")))")
+      (project/start! session)
+      (let [stop (dashboard/publish! session {:file file :cell-label "beat" :trace-label "diagram"
+                                              :layout-label "custom-layout"})]
+        (try
+          (let [before (wait-for-view file #(seq (get-in % [:cell :support])))]
+            (is (= [["stream"] ["timeline" "tree"]] (:layout before)))
+            (is (not-any? #{"console:echo"} (labels before)))
+            (is (some #{":clock-1-enabled"} (mapcat :premises (get-in before [:cell :support]))))
+            (loader/load-source! session "(-> beat (console:echo \"late observer\"))")
+            (let [after (wait-for-view file #(some #{"console:echo"} (labels %)))
+                  topology (get-in after [:views :topology])
+                  selected (some #(when (= (:selected topology) (:id %)) %) (:nodes topology))
+                  history (get-in after [:views :timeline])]
+              (is (= (:session before) (:session after)))
+              (is (< (:revision before) (:revision after)))
+              (is (= (get-in before [:cell :id]) (get-in after [:cell :id])))
+              (is (apply < (map :sample-id history)))
+              (is (every? pos-int? (map :observedAt history)))
+              (is (some :numeric-value history))
+              (is (= "beat" (:label selected)))))
+          (finally (stop))))
+      (finally
+        (project/close! session)
+        (Files/deleteIfExists path)))))
