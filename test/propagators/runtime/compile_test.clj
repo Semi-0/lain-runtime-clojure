@@ -22,7 +22,6 @@
             [propagators.infra.datastructures.dependency :as dependency]
             [propagators.infra.datastructures.event :as event]
             [propagators.infra.datastructures.reducer-cell :as reducer]
-            [propagators.infra.datastructures.scope-source :as scope-source]
             [propagators.infra.datastructures.tms :as tms]
             [propagators.infra.ids :as ids]
             [propagators.infra.gur :as gur]
@@ -67,10 +66,6 @@
   (protocol/prefer-direct-standard-protocols net/empty-net))
 
 (defn- behavior-tms-protocol-net
-  []
-  (protocol/prefer-direct-standard-protocols net/empty-net))
-
-(defn- scope-source-protocol-net
   []
   (protocol/prefer-direct-standard-protocols net/empty-net))
 
@@ -186,35 +181,25 @@
 (defn- behavior-records
   [v]
   (mapv behavior-record-map
-        (behavior/history-records (scope-source/unwrap v))))
+        (behavior/history-records v)))
 
 (defn- behavior-current-value
   [n id]
-  (let [v (scope-source/unwrap (strongest n id))]
+  (let [v (strongest n id)]
     (if (value/unusable? v)
       v
       (behavior/base-value v))))
 
 (defn- distributed-current-value
   [n id]
-  (let [v (scope-source/unwrap (strongest n id))]
+  (let [v (strongest n id)]
     (if (value/unusable? v)
       v
       (tms/distributed-base-value v))))
 
-(defn- addressed-cell-id
-  [n id]
-  (let [candidate (strongest n id)
-        address (when (scope-source/scope-value? candidate)
-                  (scope-source/binding-address candidate))]
-    (if (and (ids/node-id? address)
-             (contains? (net/net-env n) address))
-      address
-      id)))
-
 (defn- distributed-slot-keys
   [n id]
-  (-> (net/network-cell-content n (addressed-cell-id n id))
+  (-> (net/network-cell-content n id)
       tms/distributed-slots
       keys
       set))
@@ -233,16 +218,6 @@
     (if (value/unusable? v)
       v
       (behavior-records (tms/distributed-base-value v)))))
-
-(defn- scoped-base
-  [v]
-  (scope-source/base-value v))
-
-(defn- scoped-candidate-count
-  [content]
-  (if (scope-source/scope-content? content)
-    (count (scope-source/content-candidates content))
-    0))
 
 (defn- install-empty-cells
   [n ids]
@@ -2249,7 +2224,7 @@
         compiled (compile-source "(let-cell [tms] (define value 'yes) (define premise 'from-pair) (define pair (cons value premise)) (tms-insert tms (car pair) (cdr pair)) tms)"
                                  env)
         n0 (run-compiled compiled)
-        result-id (addressed-cell-id n0 (:cell compiled))
+        result-id (:cell compiled)
         view (reducer/reduced-result (strongest n0 result-id))]
     (is (= #{'from-pair} (tms/active-premises view)))
     (is (= 'yes (tms/proposition-value view :answer)))
@@ -2713,7 +2688,7 @@
                               'x
                               (env/cell-binding bound-id)
                               0)
-        base (-> (scope-source-protocol-net)
+        base (-> (protocol/prefer-direct-standard-protocols net/empty-net)
                  (install-empty-cells [bound-id env-id binding-answer-id
                                        value-answer-id])
                  (nb/seed-cell bound-id 12))
@@ -2731,8 +2706,7 @@
     (is (= (env/cell-binding bound-id)
            (strongest settled binding-answer-id)))
     (is (= 12 (strongest settled value-answer-id)))
-    (is (not (scope-source/scope-value?
-              (strongest settled value-answer-id))))))
+    (is (= 12 (net/network-cell-content settled value-answer-id)))))
 
 #_(deftest execute-sub-env-reuses-behavior-arithmetic-point-non-continuation
   (let [left (behavior-view [(hist/point-record 6 2)] #{[:a 6]})

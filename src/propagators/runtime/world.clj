@@ -4,7 +4,6 @@
   (:require [propagators.compiler.model.env :as env]
             [propagators.infra.cells.cell :as cell]
             [propagators.infra.cells.value :as value]
-            [propagators.infra.datastructures.scope-source :as scope]
             [propagators.infra.datastructures.tms.core :as tms]
             [propagators.infra.graph :as graph]
             [propagators.infra.ids :as ids]
@@ -57,8 +56,8 @@
   [^World world target]
   (let [id (resolve-cell world target)
         network (.-network world)
-        content (scope/unwrap (net/network-cell-content network id))
-        projection (scope/unwrap (net/network-cell-strongest network id))
+        content (net/network-cell-content network id)
+        projection (net/network-cell-strongest network id)
         base (tms/distributed-base-value projection)
         view (tms/tms-view (tms/distributed-slots content))]
     {:cell id
@@ -207,7 +206,7 @@
         {:keys [network cell]}
         (install-source (checked-world world) {:action {:op :evaluate :source text}
                                                :forms forms :names (source/definition-names forms)})
-        result (-> (net/network-cell-strongest network cell) scope/unwrap tms/distributed-base-value)]
+        result (-> (net/network-cell-strongest network cell) tms/distributed-base-value)]
     (when-not (scalar? result)
       (throw (ex-info "Expected a settled scalar world projection" {})))
     result))
@@ -219,7 +218,7 @@
     (throw (ex-info "Disposable worlds take a tell action" {})))
   (let [^World branch (extend world action)
         id (resolve-cell branch target)
-        result (scope/unwrap (net/network-cell-strongest (.-network branch) id))]
+        result (net/network-cell-strongest (.-network branch) id)]
     (when-not (scalar? (tms/distributed-base-value result))
       (throw (ex-info "Expected a settled scalar world projection" {})))
     (or (tms/distributed-forward-update result) result)))
@@ -234,7 +233,6 @@
                         (not (identical? (get original-cells id) entry)))
                (let [v #(-> %
                             (net/network-cell-strongest id)
-                            scope/unwrap
                             tms/distributed-base-value)]
                  (and (value/contradiction? (v after))
                       (or (not (contains? original-cells id))
