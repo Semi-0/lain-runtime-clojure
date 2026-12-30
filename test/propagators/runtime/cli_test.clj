@@ -24,7 +24,7 @@
                                 "{:invalid :map}\n"
                                 "(+ 1 ]\n"
                                 "(+ 2 3)\n"
-                                ":quit\n"))]
+                                "(session:quit)\n"))]
     (is (= ["42" "43" "false" "nil" ":ready" "<pending>" "5"]
            (str/split-lines out)))
     (is (str/includes? err "Lain does not support map literals"))
@@ -35,7 +35,7 @@
     (try
       (spit entry "(define loaded 8)")
       (is (= "9\n" (:out (session-output ["repl" (.getPath entry)]
-                                        "(+ loaded 1)\n:quit\n"))))
+                                        "(+ loaded 1)\n(session:quit)\n"))))
       (finally (.delete entry)))))
 
 (deftest repl-reports-incomplete-forms-at-eof
@@ -48,7 +48,7 @@
         (session-output [] (str "'\nfield\n"
                                 "(struct :old-field 1)\n"
                                 "(slot :old-field)\n"
-                                ":quit\n"))]
+                                "(session:quit)\n"))]
     (is (= "field\n" out))
     (is (str/includes? err "struct requires distinct symbol keys"))
     (is (str/includes? err "slot requires a symbol key"))))
@@ -58,3 +58,37 @@
   (is (= "(quote (trace name result))"
          (source/normalize-trace-source "'(trace name result)")))
   (is (= [] (clients/block-targets "'(block 12)"))))
+
+(deftest controls-are-ordinary-applications
+  (let [{:keys [out err]}
+        (session-output [] (str "(define pause-schedule (network [] (session:pause)))\n"
+                                "(pause-schedule)\n"
+                                "(session:status)\n"
+                                "(session:resume)\n"
+                                "(session:pause)\n"
+                                "(session:help)\n"
+                                "(session:quit)\n"
+                                "(+ 5 6)\n"))]
+    (is (str/includes? out "(session:topology 'label)"))
+    (is (not (str/includes? out "11")))
+    (is (not (str/includes? out "<pending>")))
+    (is (= ["{:paused true}" "#:terminal{:paused? true}" "{:paused false}" "{:paused true}"]
+           (str/split-lines err)))))
+
+(deftest run-executes-session-forms-after-loading-an-entry
+  (let [entry (File/createTempFile "lain-session" ".lain")
+        exported (File/createTempFile "lain session graph" ".edn")]
+    (try
+      (spit entry "(define loaded 8)")
+      (is (.delete exported))
+      (let [{:keys [out err]}
+            (session-output ["run" (.getPath entry)]
+                            (str "(session:pause)\n"
+                                 "(session:export-topology " (pr-str (.getPath exported)) ")\n"
+                                 "(session:quit)\n"))]
+        (is (str/blank? out))
+        (is (= "{:paused true}\n" err))
+        (is (str/starts-with? (slurp exported) "{:nodes [")))
+      (finally
+        (.delete entry)
+        (.delete exported)))))

@@ -2,9 +2,11 @@
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [propagators.runtime :as runtime]
+            [propagators.runtime.boundary.session-control :as control-effects]
             [propagators.runtime.boundary.terminal :as terminal-effects]
             [propagators.runtime.boundary.time :as time-effects]
             [propagators.runtime.ids :as ids]
+            [propagators.runtime.operators.session-control :as session-control]
             [propagators.runtime.operators.terminal :as terminal]
             [propagators.runtime.operators.time :as time]
             [propagators.runtime.operators.combinators :as combinators]
@@ -59,7 +61,7 @@
         (throw (ex-info "Project contains duplicate extension ids or sources" {})))
       (doseq [[key previous] installed]
         (when-not (= previous (indexed key))
-          (throw (ex-info "An installed extension changed. Use :restart." {:entry key}))))
+          (throw (ex-info "An installed extension changed. Use (session:restart)." {:entry key}))))
       (let [candidate (atom (assoc-in @session [:runtime/options :console-writer] nil))
             additions (remove #(contains? installed (first %)) entries)]
         (doseq [[[type _] entry] additions]
@@ -82,9 +84,9 @@
     (runtime/install-session-extension!
      session (extension/extension-bundle
               {:id :lain/terminal
-               :bindings (into time/bindings (concat terminal/bindings combinators/bindings))
+               :bindings (into time/bindings (concat terminal/bindings combinators/bindings session-control/bindings))
                :effects []
-               :boundary-handlers (into terminal-effects/handlers time-effects/handlers)})
+               :boundary-handlers (into terminal-effects/handlers (concat time-effects/handlers control-effects/handlers))})
      {:outbox-id (ids/boundary-outbox-id)})
     (swap! session assoc :terminal/root root)
     (loader/load-source! session (slurp (io/resource "propagators/runtime/terminal.lain")))

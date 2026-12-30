@@ -16,15 +16,15 @@ let
     {
       for ((second = 0; second < 600; second++)); do
         if grep -Fxq ' [source: clock-1, premises: clock-1-enabled]' "$HOME/output"; then
-          printf ':pause\n:export-topology topology.edn\n:resume\n:quit\n'
+          printf '%s\n' '(session:pause)' '(session:export-topology "topology.edn")' '(session:resume)' '(session:quit)'
           exit 0
         fi
         sleep 1
       done
-      printf ':quit\n'
+      printf '%s\n' '(session:quit)'
       exit 1
     } | lain run "$HOME/hello.lain" > "$HOME/output"
-    printf '%s\n' '(define answer 41)' '(+ answer 1)' ':quit' | timeout 600 lain > "$HOME/repl-output"
+    printf '%s\n' '(define answer 41)' '(+ answer 1)' '(session:quit)' | timeout 600 lain > "$HOME/repl-output"
   '';
 in
 pkgs.testers.runNixOSTest {

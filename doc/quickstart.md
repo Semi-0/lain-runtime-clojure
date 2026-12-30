@@ -26,9 +26,11 @@ Save this as `hello.lain` and run `lain run hello.lain`.
 by default. The arrow connects that
 input to the console endpoint. Each tick triggers one emission of the greeting.
 
-Use `:pause`, `:resume`, and `:quit` in the same terminal. Open the two-clock example to try `:retract fast-enabled` and `:assert fast-enabled`. Each message is followed by its indented dependency line. An unnamed clock
-gets its own active premise, such as `clock-1-enabled`. Retract it with
-`:retract clock-1-enabled` to stop that clock independently.
+Use `(session:pause)`, `(session:resume)`, and `(session:quit)` in the same terminal.
+Open the two-clock example to try `(session:retract 'fast-enabled)` and
+`(session:assert 'fast-enabled)`. Each message is followed by its indented
+dependency line. An unnamed clock gets its own active premise. Run
+`(session:retract 'clock-1-enabled)` to stop that clock independently.
 
 Continue with the [layered tutorial](tutorial.md). To install another preview version, run `lain update VERSION`.
 
@@ -43,13 +45,14 @@ $ lain
 lain> (define room 18)
 lain> (+ room 2)
 20
-lain> :quit
+lain> (session:quit)
 ```
 
 You can split a form across lines. An expression displays its current value,
-or `<pending>` when its cell is waiting for information. `:help` lists session
-commands. `:restart` starts a fresh session using the same project setup.
-Use `lain run FILE` to run a file and enter session commands as before.
+or `<pending>` when its cell is waiting for information. `(session:help)` lists session
+controls. `(session:restart)` starts a fresh session using the same project setup.
+These are Lain effect operators. In `lain run FILE`, the runtime accepts the same
+forms and prints console effects and control replies.
 
 ## Maintainer verification
 

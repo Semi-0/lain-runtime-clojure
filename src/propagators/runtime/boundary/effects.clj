@@ -305,6 +305,9 @@
     [:terminal :terminal/print]
     [(:boundary/id request)]
 
+    [:session :session/control]
+    [(:boundary/id request)]
+
     [:clock :clock/subscribe]
     [(:boundary/port request)
      (:boundary/kind request)
