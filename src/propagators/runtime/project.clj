@@ -3,8 +3,10 @@
             [clojure.java.io :as io]
             [propagators.runtime :as runtime]
             [propagators.runtime.boundary.terminal :as terminal-effects]
+            [propagators.runtime.boundary.time :as time-effects]
             [propagators.runtime.ids :as ids]
             [propagators.runtime.operators.terminal :as terminal]
+            [propagators.runtime.operators.time :as time]
             [propagators.runtime.operators.combinators :as combinators]
             [propagators.runtime.session.extension :as extension]
             [propagators.runtime.session.environment-io :as environment-io]
@@ -80,9 +82,9 @@
     (runtime/install-session-extension!
      session (extension/extension-bundle
               {:id :lain/terminal
-               :bindings (into terminal/bindings combinators/bindings)
+               :bindings (into time/bindings (concat terminal/bindings combinators/bindings))
                :effects []
-               :boundary-handlers terminal-effects/handlers})
+               :boundary-handlers (into terminal-effects/handlers time-effects/handlers)})
      {:outbox-id (ids/boundary-outbox-id)})
     (swap! session assoc :terminal/root root)
     (loader/load-source! session (slurp (io/resource "propagators/runtime/terminal.lain")))
@@ -110,7 +112,7 @@
   (locking session
     (when-not (contains? (:terminal/premises @session) name)
       (throw (ex-info "Unknown clock premise" {:premise name})))
-    (state/mutate-session! session #(terminal-effects/set-clock-premise % name active?))
+    (state/mutate-session! session #(time-effects/set-clock-premise % name active?))
     (start! session)))
 
 (defn control! [session {:keys [op premise]}]

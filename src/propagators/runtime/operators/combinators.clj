@@ -5,18 +5,14 @@
             [propagators.infra.datastructures.compound-object :as obj]
             [propagators.infra.datastructures.event :as event]
             [propagators.infra.datastructures.reducer-cell :as reducer]
-            [propagators.infra.datastructures.scope-source :as scope]
             [propagators.infra.gur :as gur]
             [propagators.infra.ids :as node-id]
             [propagators.infra.message :refer [message]]
             [propagators.infra.network :as net]
             [propagators.infra.network-builder :as nb]
             [propagators.infra.propagator :as prop]
-            [propagators.runtime.ids :as ids]))
-
-(defn- payload [network id]
-  (let [v (scope/unwrap (net/network-cell-strongest network id))]
-    (if (reducer/reduced-value? v) (reducer/reduced-result v) v)))
+            [propagators.runtime.ids :as ids]
+            [propagators.runtime.operators.input :as input]))
 
 (defn- connection-effect [source target]
   (gur/declare-prop
@@ -55,7 +51,7 @@
     (fn [network args output]
       (when (odd? (count args))
         (throw (ex-info "struct expects key/value pairs" {})))
-      (let [slots (mapv (fn [[key endpoint]] [(payload network key) endpoint])
+      (let [slots (mapv (fn [[key endpoint]] [(input/payload network key) endpoint])
                         (partition 2 args))]
         (when-not (and (every? (comp symbol? first) slots)
                        (= (count slots) (count (set (map first slots)))))
@@ -90,7 +86,7 @@
     (fn [_ network _ [key-id :as args] output]
       (when-not (= 1 (count args))
         (throw (ex-info "slot expects a key" {})))
-      (let [key (payload network key-id)]
+      (let [key (input/payload network key-id)]
         (cond
           (value/unusable? key) {:messages []}
           (not (symbol? key)) (throw (ex-info "slot requires a symbol key such as 'temperature" {}))
@@ -139,7 +135,7 @@
                 (let [stored (net/network-cell-content current output)
                       previous (if (reducer/reducer-cell? stored) (reducer/reducer-slots stored) {})
                       facts (event/latest-facts (net/network-cell-content current input))
-                      v (payload current input)
+                      v (input/payload current input)
                       fresh (if (seq facts)
                               (keep (fn [fact]
                                       (let [source [(event/input-id fact) (event/source fact)]
@@ -173,7 +169,7 @@
     (fn [_ network _ [capacity-id :as args] output]
       (when-not (= 1 (count args))
         (throw (ex-info "history expects a capacity" {})))
-      (let [capacity (payload network capacity-id)]
+      (let [capacity (input/payload network capacity-id)]
         (cond
           (value/unusable? capacity) {:messages []}
           (pos-int? capacity) {:messages [(message output (history-stage capacity))]}

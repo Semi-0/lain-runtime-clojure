@@ -1,76 +1,16 @@
 (ns propagators.runtime.operators.terminal
   (:require [propagators.compiler.model.operator-value :as operator]
-            [propagators.compiler.operators.block-premise :as premise]
             [propagators.infra.cells.value :as value]
             [propagators.infra.datastructures.compound-object :as obj]
             [propagators.infra.datastructures.event :as event]
-            [propagators.infra.datastructures.reducer-cell :as reducer]
-            [propagators.infra.datastructures.scope-source :as scope]
             [propagators.infra.message :refer [message]]
             [propagators.infra.network :as net]
             [propagators.infra.network-builder :as nb]
             [propagators.infra.propagator :as prop]
             [propagators.runtime.boundary :as boundary]
             [propagators.runtime.ids :as ids]
+            [propagators.runtime.operators.input :as input]
             [propagators.runtime.terminal-view :as view]))
-
-(defn- payload [network id]
-  (let [v (scope/unwrap (net/network-cell-strongest network id))]
-    (if (reducer/reduced-value? v) (reducer/reduced-result v) v)))
-
-(defn- outbox [id request]
-  (message (ids/boundary-outbox-id)
-           (obj/compound-object {(ids/effect-slot-key id) request})))
-
-(defn- named-premises [network options-id]
-  (let [list-id (obj/existing-slot-cell-id network 'premises options-id)]
-    (loop [id list-id, seen #{}, names []]
-      (cond
-        (nil? id) names
-        (contains? seen id) (throw (ex-info "Clock premise list is cyclic" {}))
-        (= :compiler-2/list-empty (payload network id)) names
-        :else
-        (let [head (obj/existing-slot-cell-id network :car id)
-              tail (obj/existing-slot-cell-id network :cdr id)]
-          (if (and head (keyword? (payload network head)) tail)
-            (recur tail (conj seen id) (conj names (payload network head)))
-            names))))))
-
-(defn- clock-message [network interval-id options-id target]
-  (let [interval (if interval-id (payload network interval-id) 1000)
-        options (when options-id (payload network options-id))]
-    (when (and (not (value/unusable? interval))
-               (or (nil? options-id) (not (value/unusable? options))))
-      (when-not (and (integer? interval) (<= 1 interval Long/MAX_VALUE))
-        (throw (ex-info "Clock interval must be a positive number of milliseconds" {})))
-      (let [label (when options-id (when-let [cell (obj/existing-slot-cell-id network 'source options-id)]
-                                    (payload network cell)))
-            names (if options-id (named-premises network options-id) [])
-            id [:terminal/clock target]]
-        (when (and options-id label (not (keyword? label)))
-          (throw (ex-info "Clock options require a keyword source" {})))
-        (outbox id (update (boundary/clock-subscribe-request
-                            id target interval (premise/binding-contexts network target))
-                           :boundary/payload assoc
-                           :label label :premises names))))))
-
-(def clock-operator
-  (operator/operator-closure
-   {:name 'time:in
-    :static-installer
-    (fn [network args target]
-      (when-not (<= (count args) 2)
-        (throw (ex-info "time:in takes optional milliseconds and clock options" {})))
-      (let [[interval options] args
-            out (ids/boundary-outbox-id)
-            network (-> network (nb/ensure-cell target) (event/mark-protocol-cell target))
-            [id installed] ((prop/construct-propagator
-                             (ids/stable-node-id :terminal/clock target)
-                             :terminal/clock
-                             (fn [_ _ n] (keep identity [(clock-message n interval options target)]))
-                             (vec args) [out])
-                            network)]
-        [installed [id] target]))}))
 
 (defn- unary-stage [label messages]
   (operator/propagator-operator
@@ -98,7 +38,7 @@
     (fn [_ network _ args out]
       (when-not (= 1 (count args))
         (throw (ex-info "event:substitute expects a value" {})))
-      (let [replacement (payload network (first args))]
+      (let [replacement (input/payload network (first args))]
         (if (value/unusable? replacement)
           {:messages []}
           {:messages
@@ -111,10 +51,10 @@
 
 (defn- console-messages [network input target display]
   (let [events (facts network input)
-        v (payload network input)
+        v (input/payload network input)
         request (fn [source epoch content]
                   (let [id [:terminal/console target source]]
-                    (outbox [id epoch] {:boundary/effect true :boundary/id id
+                    (boundary/outbox-message [id epoch] {:boundary/effect true :boundary/id id
                                        :boundary/port :terminal :boundary/kind :terminal/print
                                        :boundary/payload content :boundary/epoch epoch})))]
     (if (seq events)
@@ -151,7 +91,7 @@
               (ids/stable-node-id :terminal/echo input)
               :terminal/echo
               (fn [_ _ current]
-                (let [text (payload current message-id)]
+                (let [text (input/payload current message-id)]
                   (when-not (value/unusable? text)
                     (console-messages current input input (constantly text)))))
               [input message-id] [out])
@@ -166,13 +106,13 @@
       (when-not (<= (count args) 1)
         (throw (ex-info "visualize takes optional layout options" {})))
       (let [arg (first args)
-            config (when arg (payload network arg))]
+            config (when arg (input/payload network arg))]
         (if (and arg (value/unusable? config))
           {:messages []}
           (let [opts (into {}
                            (keep (fn [key]
                                    (when-let [id (and arg (obj/existing-slot-cell-id network (symbol key) arg))]
-                                     (let [v (payload network id)]
+                                     (let [v (input/payload network id)]
                                        (when-not (value/unusable? v) [key v])))))
                            view/layout-option-keys)]
             {:messages [(message out
@@ -184,11 +124,10 @@
                                                                :terminal/options opts})]
                                       (if (seq events)
                                         (mapv #(transform-event target % drawing) events)
-                                        (let [graph (payload n input)]
+                                        (let [graph (input/payload n input)]
                                           (when (and (map? graph) (contains? graph :nodes))
                                             [(message target (drawing graph))])))))))]}))))}))
 
 (def bindings
-  [['time:in clock-operator] ['time:forever clock-operator]
-   ['event:substitute substitute] ['console:out console]
+  [['event:substitute substitute] ['console:out console]
    ['console:echo echo] ['visualize visualize]])
