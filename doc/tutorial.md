@@ -91,6 +91,37 @@ the captured graph without resampling the live network.
 
 ## Composable tracers
 
+For a source-level diagram, call the preset directly on a cell. Start the
+terminal with `lain-renderer` on your search path for a drawing.
+
+```lain
+(define pulse (time:forever))
+
+(-> pulse
+    (console:echo "let's all love lain"))
+
+(|> (tracer:high-level pulse)
+    (visualize)
+    console:out)
+```
+
+The two inputs to `console:echo` are the named clock cell and the greeting
+literal. The drawing shows `time:forever` feeding `pulse`, with arrows from
+both inputs to `console:echo`. The preset captures the connected top-level
+dataflow once, joins anonymous results to their definitions, and shows pipe
+stages and ordinary output consumers. It omits the tracer and its drawing
+pipeline. Two arrows between cells indicate bidirectional wiring.
+
+A `when ready` node marks activation. Its incoming arrow identifies the
+availability condition. Its outgoing arrows lead to calls installed by that
+top-level `when`. The data consumed by each call has its own arrows.
+
+This view summarizes committed application ports and proper linked lists.
+It collapses closure bodies and private intermediate cells. Inactive
+branches, nested control flow, and host extension internals are outside
+its scope. Use `(tracer:network pulse)` for outer structural connections
+or `tracer:children` to investigate a call.
+
 The project session supplies callable tracer constructors. Configure an
 observer once, then apply it to a cell. In this example, the high-level
 projection connects the two selected cells through the hidden application

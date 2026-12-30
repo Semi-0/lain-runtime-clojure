@@ -236,6 +236,8 @@
          ['modifier:high-level ::high-level]
          ['modifier:caller ::caller]
          ['modifier:select select-operator]
+         ['tracer:high-level (configured-observer 'tracer:high-level :high-level {}
+                                                  graph-id outbox-id)]
          ['tracer:network (configured-observer 'tracer:network :roots {:caller? true}
                                                graph-id outbox-id)]
          ['tracer:dataflow (tracer-factory 'tracer:dataflow #(configured-dataflow 'tracer:dataflow %))]]

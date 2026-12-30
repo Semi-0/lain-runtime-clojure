@@ -4,6 +4,7 @@
             [clojure.string :as str]
             [propagators.compiler.experimental.visualization.observation :as observation]
             [propagators.compiler.lowering.application :as application]
+            [propagators.compiler.model.env :as env]
             [propagators.compiler.model.operator-value :as operator]
             [propagators.compiler.relationship-dataflow :as dataflow]
             [propagators.infra.cells.value :as value]
@@ -14,7 +15,8 @@
             [propagators.infra.propagator :as prop]
             [propagators.infra.relationship-observer :as observer]
             [propagators.infra.semantic-trace :as trace]
-            [propagators.runtime.inspection.semantic-graph :as semantic]))
+            [propagators.runtime.inspection.semantic-graph :as semantic]
+            [propagators.runtime.inspection.trace.high-level :as high-level]))
 
 (defn- reachable [starts neighbors]
   (loop [pending (vec starts) seen #{}]
@@ -192,11 +194,22 @@
                        (:values rooted) (keys (:node-aliases rooted)))]
     (assoc rooted :values values)))
 
+(defn- high-level-sample [network source]
+  (let [bindings (env/binding-names network)
+        calls (for [app (application/application-topologies network)
+                    :let [name (application-name network app)
+                          label (or (bindings (:operator-id app)) name "call network")]
+                    :when (or (#{'history 'console:out} name)
+                              (not (observation-label? (or name label))))]
+                (assoc app :id (observation/application-propagator app) :label label))]
+    (high-level/sample network source bindings calls)))
+
 (defn observe
   "Freeze a graph view from one committed network snapshot."
   [network graph {:keys [trace/view source modifiers] :as request}]
   (when-let [[sample seeds]
              (case view
+               :high-level [(high-level-sample network source) [{:node source}]]
                :semantic [(semantic-sample network graph request) [{:node source}]]
                :roots [(roots network source) [{:node [[:outer] source]}]]
                :children (when-let [[parent sampled] (children network source)]

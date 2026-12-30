@@ -114,3 +114,61 @@
       (let [problem (some #(when (= "Child trace has multiple producing calls" (:message %)) %)
                           (:runtime/errors @session))]
         (is (= 2 (count (get-in problem [:data :calls]))))))))
+
+(defn- labeled-edges [{:keys [nodes edges]}]
+  (set (map (fn [[a b]] [(nodes a) (nodes b)]) edges)))
+
+(deftest high-level-trace-joins-definition-ports-and-routes-into-effect-inputs
+  (let [output (atom [])
+        session (project/open-project {:console-writer #(swap! output conj %)})]
+    (try
+      (loader/load-source! session "(define beat (time:forever))")
+      (loader/load-source! session "(-> beat (console:echo \"hello\"))")
+      (loader/load-source! session "(define diagram (tracer:high-level beat))
+                                    (|> diagram (visualize) console:out)")
+      (let [graph (graph-at @session 'diagram)]
+        (is (trace/semantic-trace-graph? graph))
+        (is (= {:cell 2 :propagator 2} (frequencies (vals (:node-kinds graph)))))
+        (is (= #{['time:forever 'beat] ['beat 'console:echo] ["\"hello\"" 'console:echo]}
+               (labeled-edges graph)))
+        (is (= graph (some #(get-in % [:value :terminal/graph]) @output)))
+        (is (empty? (:runtime/errors @session))))
+      (finally (project/close! session)))))
+
+(deftest high-level-trace-retains-real-consumers-and-isolates-the-observer
+  (let [session (project/open-project {:console-writer (fn [_])})]
+    (try
+      (loader/load-source!
+       session "(define increment (network [x] (+ x 1)))
+                (define double (network [x] (* 2 x)))
+                (define step (compose double increment))
+                (|> 20 step console:out)
+                (|> 99 console:out)
+                (define diagram (tracer:high-level step))
+                (define frames (|> diagram (history 3)))
+                (|> diagram (visualize) console:out)")
+      (let [graph (graph-at @session 'diagram)]
+        (is (= #{['double 'compose] ['increment 'compose] ['compose 'step]
+                 ['step "call step"] ["20" "call step"] ["call step" 'console:out]}
+               (labeled-edges graph)))
+        (is (= graph (api/inspect session {:kind :trace-frame :name "frames" :index 0})))
+        (is (empty? (:runtime/errors @session))))
+      (finally (project/close! session)))))
+
+(deftest high-level-trace-preserves-direction-list-members-and-guard-activation
+  (let [session (project/open-project {:console-writer (fn [_])})]
+    (try
+      (loader/load-source!
+       session "(define a 2)
+                (define b 2)
+                (<-> a b)
+                (define pair (list a b))
+                (when (= a 2) (|> \"active\" console:out))
+                (define diagram (tracer:high-level pair))")
+      (let [graph (graph-at @session 'diagram)
+            edges (labeled-edges graph)]
+        (is (every? edges [['a 'b] ['b 'a] ['a 'list] ['b 'list] ['list 'pair]
+                           ['a '=] ['= "when ready"] ["when ready" 'console:out]
+                           ["\"active\"" 'console:out]]))
+        (is (empty? (:runtime/errors @session))))
+      (finally (project/close! session)))))
