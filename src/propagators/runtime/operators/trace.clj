@@ -233,6 +233,8 @@
          ['modifier:high-level ::high-level]
          ['modifier:caller ::caller]
          ['modifier:select select-operator]
+         ['tracer:network (configured-observer 'tracer:network :roots {:caller? true}
+                                               graph-id outbox-id)]
          ['tracer:dataflow (tracer-factory 'tracer:dataflow #(configured-dataflow 'tracer:dataflow %))]]
         (map (fn [[name view]]
                [name (tracer-factory name #(configured-observer name view % graph-id outbox-id))]))
