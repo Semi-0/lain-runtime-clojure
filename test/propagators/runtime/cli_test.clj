@@ -51,6 +51,34 @@
                                         "(+ loaded 1)\n(session:quit)\n"))))
       (finally (.delete entry)))))
 
+(deftest console-explains-contradiction-with-or-without-an-existing-listener
+  (let [conflict "Contradiction in a\n  1\n  2\n"]
+    (is (= {:out (str conflict "true\n" conflict) :err ""}
+           (session-output [] "(define a 1)\n(define a 2)\n(console:out a)\n(contradiction? a)\na\n")))
+    (is (= {:out (str "1\n" conflict) :err ""}
+           (session-output [] "(define a 1)\n(|> a console:out)\n(define a 2)\n")))
+    (is (= {:out (str "1\n" conflict) :err ""}
+           (session-output [] "(define a 1)\n(console:out a)\n(-> 2 a)\n")))
+    (is (= {:out "1\n" :err ""}
+           (session-output [] "(define a 1)\n(define a 1)\n(console:out a)\n")))))
+
+(deftest a-listener-follows-active-claims-through-conflict-and-recovery
+  (let [entry (File/createTempFile "lain-conflict" ".lain")
+        observed "10\n [premises: east@3]\n"
+        conflict "Contradiction in reading\n  10 [premises: east@3]\n  20 [premises: west@"]
+    (try
+      (spit entry "(define reading (premise-input 10 'east 3))
+                   (console:out reading)
+                   (premise-input 20 'west 2 reading)
+                   (premise-retract 'west 4 reading)")
+      (is (= {:out (str observed conflict "2]\n" observed conflict "5]\n") :err ""}
+             (session-output ["run" (.getPath entry)]
+                             "(premise-believe 'west 5 reading)\n(session:quit)\n")))
+      (is (= {:out (str observed conflict "2]\n" observed conflict "5]\n") :err ""}
+             (session-output ["repl" (.getPath entry)]
+                             "(premise-believe 'west 5 reading)\n(session:quit)\n")))
+      (finally (.delete entry)))))
+
 (deftest console-prints-all-active-premise-epochs
   (let [entry (File/createTempFile "lain-premises" ".lain")]
     (try
@@ -62,6 +90,24 @@
                    (|> reading console:out)")
       (is (= {:out "20\n [premises: calibration@3, confirmation@7]\n" :err ""}
              (session-output ["run" (.getPath entry)] "(session:quit)\n")))
+      (finally (.delete entry)))))
+
+(deftest conflicting-temporal-values-retain-both-source-revisions
+  (let [entry (File/createTempFile "lain-events" ".lain")]
+    (try
+      (spit entry "(load-lain \"lain:ttms\")
+                   (define east (ttms:init 10 3))
+                   (define west (ttms:init 20 2))
+                   (define reading (let-cell [in] in))
+                   (-> east reading)
+                   (-> west reading)
+                   (console:out reading)
+                   (console:out (contradiction? reading))")
+      (is (= {:out (str "Contradiction in reading\n"
+                        "  10 [source: east, timestamp: 3]\n"
+                        "  20 [source: west, timestamp: 2]\ntrue\n")
+              :err ""}
+             (session-output ["run" (.getPath entry)] "")))
       (finally (.delete entry)))))
 
 (deftest console-prints-contributing-sources-of-derived-events

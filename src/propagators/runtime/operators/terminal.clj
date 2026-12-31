@@ -74,6 +74,11 @@
     (symbol (str family "/" (second premise)))
     premise))
 
+(defn- epochs [network view premises]
+  (into {} (map (fn [p] [(premise-name network p)
+                        (some-> (get-in view [:tms/premises p]) tms/epoch)]))
+        premises))
+
 (defn- print-payload [network value display]
   (let [base (tms/distributed-base-value value)
         sources (dependency/sources base)]
@@ -81,43 +86,97 @@
       (seq sources) (assoc :dependencies sources)
       (tms/distributed-value? value)
       (assoc :premise-epochs
-             (let [states (:tms/premises (tms/tms-view (tms/distributed-slots value)))]
-               (into {} (map (fn [support]
-                               (let [premise (tms/support-premise support)]
-                                 [(premise-name network premise) (some-> (get states premise) tms/epoch)])))
-                     (tms/distributed-supports value)))))))
+             (let [view (tms/tms-view (tms/distributed-slots value))]
+               (epochs network view (mapcat tms/supports
+                                             (tms/active-claims-for view tms/distributed-proposition))))))))
+
+(defn- direct-claims [n id]
+  ;; A plain merge keeps only the contradiction. Its incoming definition
+  ;; and wire cells still contain the values. Never run their producers again.
+  (for [p (nb/neighbor-propagator-ids n id)
+        :let [tag (prop/prop-name (net/network-env-lookup n p))
+              node (get (net/net-graph n) p)]
+        :when (and (contains? (graph/node-output-ids node) id)
+                   (or (and (vector? tag) (= :compiler-2/definition (first tag)))
+                       (#{'-> '<->} tag)))
+        from (graph/node-input-ids node)
+        :let [v (input/payload n from)]
+        :when (not (value/unusable? v))]
+    (print-payload n v identity)))
+
+(defn- event-payload [n fact display]
+  (let [source (event/source fact)
+        timestamp (event/timestamp fact)
+        evidence (event/fact-evidence fact)
+        label (or (some #(when (= source (:source %)) (:clock/label %)) evidence)
+                  (source-name n source))
+        upstream (into #{}
+                       (keep (fn [{origin :source tick :timestamp :keys [clock/label]}]
+                               (when (and (some? origin)
+                                          (not= [origin tick] [source timestamp]))
+                                 [(or label (source-name n origin) origin) tick])))
+                       evidence)]
+    (cond-> {:source (or label source) :timestamp timestamp
+             :premises (vec (distinct (mapcat :clock/premises evidence)))
+             :active? (event/active? fact)}
+      (seq upstream) (assoc :event-dependencies upstream)
+      (event/active? fact) (merge (print-payload n (event/event-value fact) display)))))
+
+(defn- conflict-payload [n id v]
+  (let [content (net/network-cell-content n id)
+        view (tms/tms-view (tms/distributed-slots content))
+        active (tms/active-claims-for view tms/distributed-proposition)
+        events (event/active-facts content)
+        claims (cond
+                 (seq active)
+                 (for [c active]
+                   (assoc (print-payload n (tms/claim-value c) identity)
+                          :premise-epochs (epochs n view (tms/supports c))))
+                 (seq events) (map #(event-payload n % identity) events)
+                 :else (direct-claims n id))]
+    {:value value/contradiction
+     :conflict {:cell (source-name n id) :claims (vec (distinct claims))}
+     :premises (when-not (seq active)
+                 (for [p (value/contradiction-provenance v)
+                       :when (and (vector? p) (= :tms/premise (first p)))]
+                   (premise-name n (second p))))}))
+
+(defn supported-result
+  "Use the same conflict explanation and premise labels for a live query."
+  [network cell]
+  (let [v (input/payload network cell)]
+    (cond
+      (value/contradiction? v) (conflict-payload network cell v)
+      (tms/distributed-value? v) (print-payload network v identity))))
+
+(defn printed? [before after cell]
+  ;; A console sink has no return value. A listener can also print the
+  ;; result of a wire. Echo neither twice, but allow a later query.
+  (let [old (:terminal/printed before)
+        new (:terminal/printed after)]
+    (and (not (identical? old new))
+         (some (fn [[[kind target input :as id] cursor]]
+                 (and (= :terminal/console kind) (or (= cell target) (= cell input))
+                      (not= cursor (get old id))))
+               new))))
 
 (defn- console-messages [network input target display]
   (let [events (facts network input)
         v (input/payload network input)
         request (fn [source epoch content]
-                  (let [id [:terminal/console target source]]
+                  (let [id [:terminal/console target input source]]
                     (boundary/outbox-message [id epoch] {:boundary/effect true :boundary/id id
                                        :boundary/port :terminal :boundary/kind :terminal/print
                                        :boundary/payload content :boundary/epoch epoch})))]
-    (if (seq events)
-      (mapv (fn [fact]
-              (let [source (event/source fact)
-                    timestamp (event/timestamp fact)
-                    evidence (event/fact-evidence fact)
-                    upstream (into #{}
-                                   (keep (fn [{origin :source tick :timestamp :keys [clock/label]}]
-                                           (when (and (some? origin)
-                                                      (not= [origin tick] [source timestamp]))
-                                             [(or label (source-name network origin) origin) tick])))
-                                   evidence)]
-                (request (event/source fact) (event/timestamp fact)
-                         (cond-> {:source source
-                                  :label (or (some #(when (= source (:source %)) (:clock/label %)) evidence)
-                                             (source-name network source))
-                                  :premises (vec (distinct (mapcat :clock/premises evidence)))
-                                  :active? (event/active? fact)}
-                           (seq upstream) (assoc :event-dependencies upstream)
-                           (event/active? fact) (merge (print-payload network (event/event-value fact) display))))))
+    (if (and (seq events) (not (value/contradiction? v)))
+      (mapv #(request (event/source %) (event/timestamp %) (event-payload network % display))
             events)
-      (when-not (value/unusable? v)
+      (when-not (value/nothing? v)
         [(request nil (or (:runtime/commit-tick (net/net-dict-or-empty network)) 0)
-                  (assoc (print-payload network v display) :active? true))]))))
+                  (assoc (if (value/contradiction? v)
+                           (conflict-payload network input v)
+                           (print-payload network v display))
+                         :active? true))]))))
 
 (def console
   (unary-stage 'console:out

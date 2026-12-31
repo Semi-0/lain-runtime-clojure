@@ -4,7 +4,7 @@
 (defn- record-terminal-output [state request]
   (let [id (:boundary/id request)
         {:keys [source value active? premises label] :as payload} (:boundary/payload request)
-        provenance (select-keys payload [:premise-epochs :event-dependencies :dependencies])
+        provenance (select-keys payload [:premise-epochs :event-dependencies :dependencies :conflict])
         timestamp (when source (:boundary/epoch request))
         cursor [timestamp value active? premises provenance]]
     (if-let [write-line (get-in state [:runtime/options :console-writer])]

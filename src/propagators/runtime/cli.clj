@@ -6,6 +6,7 @@
             [propagators.runtime :as runtime]
             [propagators.runtime.boundary.session-control :as control-effects]
             [propagators.runtime.operators.session-control :as session-control]
+            [propagators.runtime.operators.terminal :as terminal]
             [propagators.runtime.inspection.semantic-graph :as semantic]
             [propagators.runtime.project :as project]
             [propagators.runtime.session.program :as program]
@@ -26,28 +27,46 @@
 (defn- versioned-label [value version]
   (str (provenance-label value) (when (some? version) (str "@" version))))
 
+(defn- result-text [result]
+  (cond
+    (value/nothing? result) "<pending>"
+    (keyword? result) (pr-str result)
+    :else (binding [*print-length* 12 *print-level* 4]
+            (semantic/display-cell-value result))))
+
+(defn- metadata-text [{:keys [source timestamp premises premise-epochs event-dependencies dependencies]}]
+  (let [premise-names (into (set premises) (keys premise-epochs))
+        derived? (and (seq event-dependencies)
+                      (vector? source)
+                      (= :event/derived (first source)))
+        dependencies (concat (map provenance-label dependencies)
+                             (map (fn [[source timestamp]] (versioned-label source timestamp))
+                                  event-dependencies))
+        fields (cond-> []
+                 (and (some? source) (not derived?)) (conj (str "source: " (provenance-label source)))
+                 (and (some? timestamp) (not derived?)) (conj (str "timestamp: " timestamp))
+                 (seq premise-names)
+                 (conj (str "premises: " (str/join ", " (sort (map #(versioned-label % (get premise-epochs %))
+                                                                   premise-names)))))
+                 (seq dependencies) (conj (str "dependencies: " (str/join ", " (sort (distinct dependencies))))))]
+    (when (seq fields) (str " [" (str/join ", " fields) "]"))))
+
+(defn- conflict-text [{:keys [cell claims]}]
+  (let [line (fn [{:keys [value] :as claim}]
+               (str "  " (if (string? value) (pr-str value) (result-text value))
+                    (metadata-text claim)))]
+    (str/join "\n" (cons (str "Contradiction" (when cell (str " in " cell)))
+                         (sort (map line claims))))))
+
 (defn- writer [out]
-  (fn [{:keys [value source timestamp premises premise-epochs event-dependencies dependencies]}]
-    (let [display (if-let [graph (and (map? value) (:terminal/graph value))]
-                    (str/trim-newline (view/format-graph graph (:terminal/options value)))
-                    (str value))
-          premise-names (into (set premises) (keys premise-epochs))
-          derived? (and (seq event-dependencies)
-                        (vector? source)
-                        (= :event/derived (first source)))
-          dependencies (concat (map provenance-label dependencies)
-                               (map (fn [[source timestamp]] (versioned-label source timestamp))
-                                    event-dependencies))
-          metadata (cond-> []
-                     (and (some? source) (not derived?)) (conj (str "source: " (provenance-label source)))
-                     (and (some? timestamp) (not derived?)) (conj (str "timestamp: " timestamp))
-                     (seq premise-names)
-                     (conj (str "premises: " (str/join ", " (sort (map #(versioned-label % (get premise-epochs %))
-                                                                    premise-names)))))
-                     (seq dependencies) (conj (str "dependencies: " (str/join ", " (sort (distinct dependencies))))))
-          record (str display "\n" (when (seq metadata)
-                                     (str " [" (str/join ", " metadata) "]\n")))]
-      (write-output! out record))))
+  (fn [{:keys [value conflict] :as payload}]
+    (let [graph (and (map? value) (:terminal/graph value))
+          display (cond
+                    conflict (conflict-text conflict)
+                    graph (str/trim-newline (view/format-graph graph (:terminal/options value)))
+                    :else (str value))
+          details (metadata-text payload)]
+      (write-output! out (str display "\n" (when details (str details "\n")))))))
 
 (defn- label [arg]
   (if (or (symbol? arg) (and (string? arg) (not (str/blank? arg))))
@@ -106,26 +125,23 @@
           (= "empty compiler-2 source" message) nil
           :else (throw error))))))
 
-(defn- result-text [result]
-  (cond
-    (value/nothing? result) "<pending>"
-    (keyword? result) (pr-str result)
-    :else (binding [*print-length* 12 *print-level* 4]
-            (semantic/display-cell-value result))))
-
-(defn- evaluate! [session input show-values?]
-  (let [submitted (submit-input! session input)]
+(defn- evaluate! [session input emit]
+  (let [before @session
+        submitted (submit-input! session input)]
     (if (= :incomplete submitted)
       :incomplete
       (let [{:keys [blocks error]} submitted]
-        (when show-values?
+        (when emit
           (let [state @session]
             (doseq [{:keys [client-id index source]} blocks
                     :when (not (source/top-level-declaration? source))]
               (let [compiled (get-in state [:program/results [client-id index] :compiled])
+                    cell (:cell compiled)
                     result (program/compiled-result-value compiled (:program/net state))]
-                (when-not (= session-control/queued result)
-                  (write-output! *out* (str (result-text result) "\n")))))))
+                (when-not (or (= session-control/queued result) (terminal/printed? before state cell))
+                  (if-let [payload (terminal/supported-result (:program/net state) cell)]
+                    (emit payload)
+                    (write-output! *out* (str (result-text result) "\n"))))))))
         (when error {:error (:message error)})))))
 
 (defn- run-project [file repl?]
@@ -143,7 +159,7 @@
             (if-let [line (read-line)]
               (let [input (if pending (str pending "\n" line) line)
                     result (try
-                             (evaluate! session input repl?)
+                             (evaluate! session input (when repl? emit))
                              (catch Exception e {:error (ex-message e)}))]
                 (if (= :incomplete result)
                   (recur input)

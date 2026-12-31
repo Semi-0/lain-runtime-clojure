@@ -9,6 +9,7 @@
             [propagators.compiler.model.operator-value :as operator-value]
             [propagators.runtime.session.program :as program]
             [propagators.runtime.session.extension :as extension]
+            [propagators.runtime.session.input :as input]
             [propagators.runtime.session.environment-export :as export]
             [propagators.runtime.session.program.source :as source]
             [propagators.runtime.session.state :as state]
@@ -97,9 +98,13 @@
   (let [source-text (pr-str form)
         block (hidden-form-block runtime-state client-id source-text)
         result-key [client-id (:index block)]
+        ;; Successive forms can update the same effect port, just like
+        ;; clock or runtime inputs. Failed forms discard the candidate tick.
+        tick (input/next-runtime-commit-tick runtime-state)
         candidate (-> runtime-state
                       (update :external-sources (fnil conj []) block)
-                      (assoc :next-order (inc (:order block)))
+                      (assoc :next-order (inc (:order block)) :runtime/commit-tick tick)
+                      (input/assoc-program-commit-tick tick)
                       (program/compile-program-form block 0 source-text))
         failure (get-in candidate [:program/results result-key :error])]
     (if failure
