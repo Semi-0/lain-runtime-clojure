@@ -11,6 +11,7 @@ curl -fLO https://github.com/Semi-0/lain/releases/download/v0.1.0-alpha.1/instal
 bash install.sh v0.1.0-alpha.1
 export PATH="$HOME/.local/bin:$PATH"
 lain --version
+lain help
 ```
 
 ## Run
@@ -31,6 +32,10 @@ Open the two-clock example to try `(session:retract 'fast-enabled)` and
 `(session:assert 'fast-enabled)`. Each message is followed by its indented
 dependency line. An unnamed clock gets its own active premise. Run
 `(session:retract 'clock-1-enabled)` to stop that clock independently.
+
+Use `lain version` or `lain --version` to print the version.
+Use `lain help`, `lain -h` or `lain --help` to see the commands and options.
+Enter `(session:help)` at the live prompt to list session controls.
 
 Continue with the [layered tutorial](tutorial.md). To install another preview version, run `lain update VERSION`.
 

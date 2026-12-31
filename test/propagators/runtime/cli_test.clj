@@ -16,6 +16,17 @@
     {:out (str/replace (str out) #"(?:lain|\.\.\.)> " "")
      :err (str err)}))
 
+(deftest cli-help-is-complete-and-does-not-open-a-project
+  (with-redefs [project/open-project (fn [& _] (throw (AssertionError. "unexpected project")))]
+    (let [guides (mapv #(session-output [%] "") ["help" "-h" "--help"])
+          guide (:out (first guides))]
+      (is (apply = guides))
+      (is (= (session-output ["version"] "") (session-output ["--version"] "")))
+      (is (empty? (:err (first guides))))
+      (doseq [form ["lain repl [FILE]" "lain run FILE" "lain update VERSION"
+                    "lain version" "lain --version" "lain help" "-h" "--help" "(session:help)"]]
+        (is (str/includes? guide form))))))
+
 (deftest bare-lain-evaluates-forms-in-one-project-session
   (let [{:keys [out err]}
         (session-output [] (str "; a comment\n"

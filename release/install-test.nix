@@ -11,6 +11,12 @@ let
   '';
   smoke = pkgs.writeShellScript "lain-vm-smoke" ''
     set -euo pipefail
+    test "$(lain version)" = "$(lain --version)"
+    lain help > "$HOME/help"
+    lain --help | cmp - "$HOME/help"
+    lain -h | cmp - "$HOME/help"
+    grep -F 'lain run FILE' "$HOME/help"
+    grep -F '(session:help)' "$HOME/help"
     cp "$HOME/.local/share/lain/versions/${candidateVersion}/examples/hello.lain" "$HOME/hello.lain"
     : > "$HOME/output"
     {

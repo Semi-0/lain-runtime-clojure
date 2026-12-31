@@ -1,5 +1,6 @@
 (ns propagators.runtime.cli
-  (:require [clojure.string :as str]
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
             [propagators.infra.cells.value :as value]
             [propagators.runtime.api :as api]
             [propagators.runtime :as runtime]
@@ -150,18 +151,17 @@
               (when pending (report! {:error "Incomplete Lain form"}))))))
       (finally (project/close! session)))))
 
-(def ^:private usage "lain | lain repl [FILE] | lain run FILE | lain --version | lain update VERSION")
-
 (defn -main [& [op path :as args]]
   (try
     (cond
-      (= args ["--version"]) (println (or (System/getProperty "lain.version") "dev"))
+      (and (= 1 (count args)) (#{"version" "--version"} op)) (println (or (System/getProperty "lain.version") "dev"))
       (or (empty? args) (and (= op "repl") (<= (count args) 2)))
       (when (= :restart (run-project path true)) (System/exit 75))
       (and (= op "run") path (= (count args) 2))
       (when (= :restart (run-project path false)) (System/exit 75))
-      (= args ["--help"]) (println usage)
-      :else (throw (ex-info (str "Usage: " usage) {})))
+      (and (= 1 (count args)) (#{"help" "-h" "--help"} op))
+      (print (slurp (io/resource "propagators/runtime/cli-help.txt") :encoding "UTF-8"))
+      :else (throw (ex-info "Usage: lain [COMMAND [ARGUMENT]]\nRun 'lain help' for commands and options." {})))
     (catch Exception e
       (binding [*out* *err*] (println (ex-message e)))
       (System/exit 1))))

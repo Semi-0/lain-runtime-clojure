@@ -1,0 +1,19 @@
+Lain · experimental research preview
+
+Usage: lain [COMMAND [ARGUMENT]]
+
+  lain                 Start a live session in the current directory.
+  lain repl [FILE]     Optionally load FILE, then print expression results.
+  lain run FILE        Run FILE and keep the session open for input.
+                       Only explicit output is printed.
+  lain update VERSION  Install or select a release with the installed launcher.
+  lain version         Print the current version. Also use lain --version.
+  lain help            Show this guide. Also use lain -h or lain --help.
+
+Examples
+  lain repl hello.lain
+  lain run examples/hello.lain
+  lain update v0.1.0-alpha.1
+
+At the live prompt, enter (session:help) to list all session controls.
+Use (session:pause), (session:resume) or (session:quit) to control the session.
