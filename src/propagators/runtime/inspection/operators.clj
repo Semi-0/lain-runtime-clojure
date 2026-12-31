@@ -1,6 +1,7 @@
 (ns propagators.runtime.inspection.operators
   (:require [propagators.compiler.lowering.application :as application]
             [propagators.compiler.model.env :as env]
+            [propagators.compiler.model.env.index :as index]
             [propagators.compiler.operators.call-graph :as calls]
             [propagators.infra.cells.value :as value]
             [propagators.infra.datastructures.reducer-cell :as reducer]
@@ -28,17 +29,27 @@
                         {:name name :index index :frame-count (if (vector? frames) (count frames) 0)})))
       frame)))
 
-(defn unresolved [{:keys [program/net program/env program/results]}]
-  (let [names (env/binding-names net)]
+(defn unresolved
+  "Inspect realized calls, including a delayed operator in a closure or pipeline.
+  A body that has never been installed has no application to inspect."
+  [{:keys [program/net program/env program/results]}]
+  (let [names (into (env/binding-names net)
+                    (for [[[kind _ label] id] (index/runtime-topology net)
+                          :when (= kind :binding)]
+                      [id label]))
+        locations (into {} (for [[location {:keys [compiled]}] results
+                                 id (:applications compiled)]
+                             [id location]))]
     (into []
           (distinct)
-          (for [[location {:keys [compiled]}] results
-                app-id (:applications compiled)
-                :let [id (:operator-id (application/application-topology net app-id))
-                      name (get names id)]
-                :when (or (nil? id)
-                          (value/unusable? (net/network-cell-strongest net id)))]
-            {:location location :application app-id :operator name
+          (for [{:keys [application-id operator-id argument-ids]} (application/application-topologies net)
+                id (if (= '|> (names operator-id))
+                     (cons operator-id (rest argument-ids)) [operator-id])
+                :when (or (nil? id) (value/unusable? (net/network-cell-strongest net id)))
+                :let [location (locations application-id)
+                      name (or (names id) (when id (env/reference-name net id)))]
+                :when (or name (and location (= id operator-id)))]
+            {:location location :application application-id :operator name
              :status (if (and (symbol? name) (nil? (env/resolve-binding-id net env name)))
                        :undefined-operator
                        :waiting-for-operator)}))))

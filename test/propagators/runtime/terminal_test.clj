@@ -174,3 +174,18 @@
                                            (load-lain \"lain:reflection\")"})
       (is (contains? (:session/extensions @s) :lain/reflection))
       (finally (project/close! s)))))
+
+(deftest undefined-scans-installed-lexical-calls-and-pipe-stages
+  (let [s (project/open-project {})
+        submit #(project/submit-source! s {:source % :client-id "live"})
+        missing #(set (map :operator (api/inspect s {:kind :unresolved-operators})))]
+    (try
+      (submit "(define outer (network [x] (nested x)))")
+      (is (empty? (missing)))
+      (submit "(define value (outer 4)) (|> 3 stage)")
+      (is (= '#{nested stage} (missing)))
+      (submit "(define nested (network [x] (+ x 1)))")
+      (is (= '#{stage} (missing)))
+      (submit "(define stage (network [x] (+ x 2)))")
+      (is (empty? (missing)))
+      (finally (project/close! s)))))
