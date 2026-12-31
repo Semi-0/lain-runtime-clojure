@@ -179,7 +179,7 @@
             (nb/ensure-cell outer-result-id))
         before-count (count (net/net-env active))
         result
-        (one-time/run-flat-gur-once
+        (one-time/run-once
          active
          context-id
          closure-id
@@ -262,7 +262,7 @@
                    (nb/install-cell context-id :context :context)
                    (nb/install-cell root-argument root root)
                    (nb/install-cell direction 'both 'both))
-        result (one-time/run-flat-gur-once active context-id closure-id
+        result (one-time/run-once active context-id closure-id
                                           [root-argument direction]
                                           (one-time/compound-projection) result-id)]
     (is (= root (get-in result [:value 'trace/root])))

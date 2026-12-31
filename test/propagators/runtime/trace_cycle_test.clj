@@ -56,7 +56,7 @@
                               (observation/snapshot-neighbors snapshot id))
                             (snapshot-node-info [_ id]
                               (observation/snapshot-node-info snapshot id)))))]
-          (one-time/run-flat-gur-once active context closure-id [arg direction]
+          (one-time/run-once active context closure-id [arg direction]
                                       (one-time/compound-projection) out))]
     (is (= #{root p} (set (get-in result [:value 'trace/nodes]))))
     (is (= 2 (count (get-in result [:value 'trace/nodes]))))
