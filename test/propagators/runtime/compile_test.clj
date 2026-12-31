@@ -2651,8 +2651,8 @@
         settled (nb/run-propagators
                  with-value
                  (nb/neighbor-propagator-ids with-value bound-id))]
-    (is (ids/node-id? (:scope/source-id frame)))
-    (is (ids/node-id? (:scope/chain-id frame)))
+    (is (ids/node-id? (:source frame)))
+    (is (= #{'x} (:locals (net/network-cell-content waiting (:source frame)))))
     (is (ids/node-id? bound-id))
     (is (= bound-id (:cell compiled)))
     (is (= bound-id
@@ -2673,8 +2673,8 @@
                         (map prop/prop-name)
                         set)]
     (is (= 1 (count (get-in frame [:bindings '+]))))
-    (is (ids/node-id? (:scope/source-id frame)))
-    (is (ids/node-id? (:scope/chain-id frame)))
+    (is (ids/node-id? (:source frame)))
+    (is (contains? (:locals (net/network-cell-content (:net compiled) (:source frame))) '+))
     (is (not (contains? prop-names
                         [:compiler-2/lexical-projection :grouped])))
     (is (= 3 (strongest (run-compiled compiled) (:cell compiled))))))

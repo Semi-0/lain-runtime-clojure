@@ -12,7 +12,7 @@
             [propagators.runtime.session.input :as input]
             [propagators.runtime.world.source :as source]))
 
-(deftype World [network environment lineage])
+(deftype World [network environment lineage staged?])
 
 (defn world? [x] (instance? World x))
 
@@ -21,13 +21,21 @@
     (throw (ex-info "Expected a world snapshot" {})))
   world)
 
+(defn- snapshot [{:keys [program/net program/env]} staged?]
+  (when-not (and (net/network? net) (ids/node-id? env))
+    (throw (ex-info "Load a program before capturing a world" {})))
+  (World. net env {:id (random-uuid) :action {:op :initial} :parent nil} staged?))
+
 (defn capture
   "Capture the current settled program without retaining the live session."
   [session]
-  (let [{:keys [program/net program/env]} @session]
-    (when-not (and (net/network? net) (ids/node-id? env))
-      (throw (ex-info "Load a program before capturing a world" {})))
-    (World. net env {:id (random-uuid) :action {:op :initial} :parent nil})))
+  (snapshot @session false))
+
+(defn speculative
+  "Private branch of a settled state. Requests stay in its immutable outbox.
+  Only replaying accepted inputs on the live network can deliver effects."
+  [state]
+  (snapshot state true))
 
 (defn lineage
   "Read branch IDs and actions without retaining any network snapshots."
@@ -133,14 +141,17 @@
                       {:requests (mapv :boundary/kind requests)}))))
   settled)
 
-(defn- tell-network [network environment cell v]
-  (let [premise [::input cell]
-        update (tms/distributed-input-update [::claim cell] v premise 1 cell)
+(defn tell-update [{:keys [cell value]}]
+  {:cell-id cell :update (tms/distributed-input-update
+                          [::claim cell] value [::input cell] 1 cell)})
+
+(defn- tell-network [^World world step]
+  (let [network (.-network world)
         settled (:program/net
                  (input/apply-program-updates {:program/net network
-                                               :program/env environment}
-                                              [{:cell-id cell :update update}]))]
-    (reject-boundary-requests network settled)))
+                                               :program/env (.-environment world)}
+                                              [(tell-update step)]))]
+    (if (.-staged? world) settled (reject-boundary-requests network settled))))
 
 (defn- install-source [^World world plan]
   (let [network (.-network world)
@@ -162,11 +173,11 @@
       (throw (ex-info "A world tell requires an open cell" {:cell cell})))
     (let [{:keys [network environment]}
           (case op
-            :tell {:network (tell-network network environment cell value) :environment environment}
+            :tell {:network (tell-network world step) :environment environment}
             :spawn {:network network :environment environment}
             (install-source world plan))]
       (World. network environment
-              {:id (random-uuid) :action step :parent (.-lineage world)}))))
+              {:id (random-uuid) :action step :parent (.-lineage world)} (.-staged? world)))))
 
 (defn spawn [world]
   (extend world {:op :spawn}))

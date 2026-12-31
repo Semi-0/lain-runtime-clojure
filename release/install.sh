@@ -2,7 +2,7 @@
 set -euo pipefail
 version=${1:-}
 [[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] || {
-    echo 'Usage: bash install.sh VERSION (for example v0.1.0-alpha.1)' >&2
+    echo 'Usage: bash install.sh VERSION (for example v0.1.0-alpha.2)' >&2
     exit 2
 }
 case "$(uname -s):$(uname -m)" in

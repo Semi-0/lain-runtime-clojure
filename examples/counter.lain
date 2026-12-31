@@ -1,0 +1,17 @@
+(load-lain "lain:ttms")
+
+(define incoming (let-cell [port] port))
+
+(define counter (ttms:init 1 0))
+
+(define advance
+  (network [x]
+    (+ x 1)))
+
+(ttms:scan incoming ttms:apply-step counter)
+
+(console:out counter)
+
+(ttms:send incoming 1 advance)
+
+(ttms:send incoming 2 advance)

@@ -1,0 +1,149 @@
+(ns propagators.runtime.ddb-test
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is]]
+            [propagators.compiler.lowering.application :as app]
+            [propagators.compiler.model.env :as env]
+            [propagators.infra.cells.value :as value]
+            [propagators.infra.network :as net]
+            [propagators.runtime.project :as project]
+            [propagators.runtime.session.file-loader :as loader]
+            [propagators.runtime.world :as world]))
+
+(def ^:private baseline
+  (delay
+    (let [session (project/open-project {})]
+      (try
+        (loader/load-source! session "(load-lain \"lain:ddb\")")
+        (assert (contains? (:session/extensions @session) :lain/ddb))
+        @session
+        (finally (project/close! session))))))
+
+(defn- fresh [output]
+  (atom (assoc-in @baseline [:runtime/options :console-writer]
+                  #(swap! output conj (:value %)))))
+
+(defn- submit [session text]
+  (let [result (project/submit-source! session {:source text :client-id "test"})]
+    (is (nil? (:error result)) (:error result))
+    (is (empty? (:runtime/errors @session)))
+    (:report (first (vals (:ddb/queries @session))))))
+
+(defn- solve [text]
+  (submit (fresh (atom [])) text))
+
+(def question
+  "(define result (c (b (a 5))))
+   (<-> result 41)
+   (define report (ddb:solve result))
+   (|> report (slot 'value) console:out)
+   (|> report (slot 'premises) console:out)")
+
+(def alternatives
+  "(define a ((hypo-net 'plus-one) [x] (+ x 1)))
+   (define a ((hypo-net 'plus-ten) [x] (+ x 10)))
+   (define b ((hypo-net 'double) [x] (* x 2)))
+   (define b ((hypo-net 'triple) [x] (* x 3)))
+   (define c ((hypo-net 'minus-one) [x] (- x 1)))
+   (define c ((hypo-net 'minus-four) [x] (- x 4)))")
+
+(deftest native-upstream-facts-precede-world-verification
+  (let [outputs (atom [])
+        s (fresh outputs)
+        report (submit s (str question alternatives))
+        result (world/observe (world/capture s) 'result)
+        n (:program/net @s)]
+    (is (= 'satisfied (:status report)))
+    (is (= [3 3 0] ((juxt :tells :pruned :recoveries) report)))
+    (is (= '[plus-ten triple minus-four] (:answer report)))
+    (is (= #{41 '[[a plus-ten 1] [b triple 1] [c minus-four 1]]} (set @outputs)))
+    (is (= 41 (:value result)))
+    (is (= 3 (count (:evidence result))))
+    (is (= #{1} (set (map :tms/epoch (:versions result)))))
+    (is (some :frame-id (app/application-topologies n)))
+    (doseq [label '[a b c]]
+      (is (app/compiler-callable?
+           (net/network-cell-strongest n (env/resolve-binding-id n (:program/env @s) label)))))))
+
+(deftest a-late-family-can-complete-an-existing-query
+  (let [out (atom []) s (fresh out)]
+    (submit s (str/replace question "41" "42"))
+    (is (= 'pending (:status (submit s alternatives))))
+    (is (empty? @out))
+    (let [r (submit s "(define c ((hypo-net 'minus-three) [x] (- x 3)))")]
+      (is (= '[plus-ten triple minus-three] (:answer r)))
+      (is (= 42 (:value r)))
+      (is (some #{42} @out)))))
+
+(deftest ordered-all-answers-are-live-and-do-not-retry-a-verified-leaf
+  (let [out (atom []) s (fresh out)]
+    (submit s "(define result (f 5)) (<-> result 15)
+               (define report (ddb:solve-all result))
+               (|> report (slot 'answers) console:out)")
+    (submit s "(define f ((hypo-net 'one) [x] (+ x 1)))")
+    (submit s "(define f ((hypo-net 'ten) [x] (+ x 10)))")
+    (let [r (submit s "(define f ((hypo-net 'triple) [x] (* x 3)))")]
+      (is (= 'completed (:status r)))
+      (is (= '[[] [[ten]] [[ten] [triple]]] @out))
+      (is (= 1 (:tells r)))
+      (is (value/nothing? (:value (world/observe (world/capture s) 'f)))))))
+
+(deftest enumerate-finite-arithmetic-with-the-same-operator
+  (let [r (solve "(domain a (range 1 5)) (domain b (range 1 5)) (domain c (range 1 5))
+                  (define goal (= (+ (* a a) (* b b)) (* c c)))
+                  (ddb:solve-all goal)")]
+    (is (= [[3 4 5] [4 3 5]] (:answers r)))
+    (is (pos? (:pruned r)))))
+
+(deftest choose-at-an-input-and-order-only-its-domain
+  (let [r (solve "(domain x (list 1 2 3)) (domain y (list 1 2 3))
+                  (choose x data:reverse) (choose y) (<-> (+ x y) 4)")]
+    (is (= [3 1] (:answer r))))
+  (is (= '[[ten two]] (:answers (solve "(ddb:open g f)
+                  (define f ((hypo-net 'two) [x] (+ x 2)))
+                  (define g ((hypo-net 'ten) [x] (+ x 10)))
+                  (ddb:solve-all (= (f 0) 2))")))))
+
+(deftest worlds-do-not-emit-tentative-effects
+  (let [out (atom []) s (fresh out)
+        r (submit s "(define f ((hypo-net 'one) [x] (+ (+ x 1) 0)))
+                     (define f ((hypo-net 'two) [x] (+ (+ x 2) 0)))
+                     (define trial (f 4))
+                     (console:out trial)
+                     (ddb:solve (= trial 6))")]
+    (is (= '[two] (:answer r)))
+    (is (= 1 (:recoveries r)))
+    (is (= '[[f one]] (:literals (first (:nogoods r)))))
+    (is (= 1 (count @out)))))
+
+(deftest branch-limits-unknowns-and-closed-contradictions
+  (let [r (solve "(domain x (list 1 2)) (ddb:solve (= x 1) 1)")]
+    (is (= 'branch-limit (:status r)))
+    (is (= [[1]] (:answers r))))
+  (let [r (solve "(domain x (list 1 2)) (define goal (= x 3))
+                  (ddb:solve goal) (ddb:close goal)")]
+    (is (= 'unsatisfiable (:status r)))
+    (is (empty? (:answers r))))
+  (let [s (fresh (atom []))]
+    (is (= 'pending (:status (submit s "(define f ((hypo-net 'late) [x] (+ x unknown)))
+                                       (ddb:solve (= (f 2) 6))"))))
+    (is (= '[late] (:answer (submit s "(define unknown 4)"))))))
+
+(deftest one-hypothesis-can-be-passed-or-used-at-many-sites
+  (let [r (solve "(define apply-to (network [op x] (op x)))
+                  (define f ((hypo-net 'one) [x] (+ x 1)))
+                  (define f ((hypo-net 'two) [x] (* x 2)))
+                  (require (= (apply-to (ddb:choice f) 5) 10))
+                  (require (= (f 8) 16))")]
+    (is (= '[[two]] (:answers r)))))
+
+(deftest a-conflict-can-skip-a-different-irrelevant-choice
+  (let [r (solve "(domain x (list 1 2)) (domain spare (list 7 8)) (domain z (list 1 2))
+                  (choose x) (<-> (+ x z) 4) (<-> (+ x x) 4)")]
+    (is (= [2 7 2] (:answer r)))
+    (is (some #(= '[[x 1]] (:literals %)) (:nogoods r)))))
+
+(deftest structural-tags-follow-the-whole-definition-chain
+  (let [r (solve "(domain x (list 1 2 3)) (define a x) (define b a) (define c b)
+                  (define match (= (+ c 1) 3)) (define result match)
+                  (ddb:solve-all result)")]
+    (is (= [[2]] (:answers r)))))

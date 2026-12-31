@@ -19,11 +19,10 @@
 (deftest disposable-trials-and-alternatives
   (let [root (.toFile (Files/createTempDirectory "lain-world-language-"
                                                  (make-array FileAttribute 0)))
-        manifest (io/file root "lain.edn")
         entry (io/file root "main.lain")]
     (try
-      (spit manifest "{:world true}")
-      (spit entry "(let-cell [x]
+      (spit entry "(load-lain \"lain:world\")
+                   (let-cell [x]
                     (define squared (* x x))
                     (define w (world:current))
                     (define forks (world:alternatives w (data:vector (tell x 1) (tell x 2))))
@@ -37,4 +36,4 @@
             (is (= [9 4 :pending] (data/payload result))))
           (finally (project/close! session))))
       (finally
-        (doseq [f [entry manifest root]] (.delete f))))))
+        (doseq [f [entry root]] (.delete f))))))

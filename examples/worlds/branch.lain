@@ -1,3 +1,5 @@
+(load-lain "lain:world")
+
 (let-cell [baseline delta]
   (define score (+ baseline delta))
   (define root (world:current))

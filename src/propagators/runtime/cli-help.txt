@@ -13,7 +13,15 @@ Usage: lain [COMMAND [ARGUMENT]]
 Examples
   lain repl hello.lain
   lain run examples/hello.lain
-  lain update v0.1.0-alpha.1
+  lain update v0.1.0-alpha.2
 
 At the live prompt, enter (session:help) to list all session controls.
 Use (session:pause), (session:resume) or (session:quit) to control the session.
+
+Inside a file or live session, (load-lain "math.lain") loads a sibling
+library. Import the following packages with the same expression.
+
+  (load-lain "lain:world")       Worlds and situations
+  (load-lain "lain:ddb")         Hypothesis search, including World
+  (load-lain "lain:ttms")        Versioned inputs and reducers
+  (load-lain "lain:reflection")  Network snapshots and neighbors

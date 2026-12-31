@@ -1,0 +1,21 @@
+(load-lain "lain:ddb")
+
+(define result
+  (shift 5))
+
+(<-> result 15)
+
+(define answer
+  (ddb:solve result))
+
+(|> answer (slot 'value) console:out)
+
+(|> answer (slot 'premises) console:out)
+
+(define shift
+  ((hypo-net 'one) [x]
+    (+ x 1)))
+
+(define shift
+  ((hypo-net 'ten) [x]
+    (+ x 10)))

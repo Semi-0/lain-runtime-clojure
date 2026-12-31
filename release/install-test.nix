@@ -17,7 +17,12 @@ let
     lain -h | cmp - "$HOME/help"
     grep -F 'lain run FILE' "$HOME/help"
     grep -F '(session:help)' "$HOME/help"
-    cp "$HOME/.local/share/lain/versions/${candidateVersion}/examples/hello.lain" "$HOME/hello.lain"
+    examples="$HOME/.local/share/lain/versions/${candidateVersion}/examples"
+    grep -F 'lain:ddb' "$HOME/help"
+    timeout 900 lain run "$examples/choose.lain" < /dev/null > "$HOME/answer"
+    grep -Fx '15' "$HOME/answer"
+    grep -Fx '[[shift ten 1]]' "$HOME/answer"
+    cp "$examples/hello.lain" "$HOME/hello.lain"
     : > "$HOME/output"
     {
       for ((second = 0; second < 600; second++)); do

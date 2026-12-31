@@ -1,10 +1,13 @@
 (ns propagators.runtime.operators.terminal
-  (:require [propagators.compiler.model.operator-value :as operator]
+  (:require [propagators.compiler.model.env :as env]
+            [propagators.compiler.model.operator-value :as operator]
             [propagators.infra.cells.value :as value]
             [propagators.infra.datastructures.compound-object :as obj]
             [propagators.infra.datastructures.dependency :as dependency]
             [propagators.infra.datastructures.event :as event]
             [propagators.infra.datastructures.tms.core :as tms]
+            [propagators.infra.graph :as graph]
+            [propagators.infra.ids :as node]
             [propagators.infra.message :refer [message]]
             [propagators.infra.network :as net]
             [propagators.infra.network-builder :as nb]
@@ -51,7 +54,27 @@
                         (mapv #(transform-event target % (constantly replacement))
                               (facts n input)))))]})))}))
 
-(defn- print-payload [value display]
+(defn- source-name [n id]
+  ;; Keep IDs for routing. Resolve display names from the live declarations.
+  (when (node/node-id? id)
+    (let [names (env/binding-names n)]
+      (or (names id)
+          (first
+           (sort
+            (for [p (nb/neighbor-propagator-ids n id)
+                  :let [tag (prop/prop-name (net/network-env-lookup n p))]
+                  :when (and (vector? tag) (= :compiler-2/definition (first tag)))
+                  out (graph/node-output-ids (get (net/net-graph n) p))
+                  :when (names out)]
+              (names out))))))))
+
+(defn- premise-name [n premise]
+  (if-let [family (and (vector? premise) (= 2 (count premise))
+                       (source-name n (first premise)))]
+    (symbol (str family "/" (second premise)))
+    premise))
+
+(defn- print-payload [network value display]
   (let [base (tms/distributed-base-value value)
         sources (dependency/sources base)]
     (cond-> {:value (display (dependency/unwrap base))}
@@ -61,7 +84,7 @@
              (let [states (:tms/premises (tms/tms-view (tms/distributed-slots value)))]
                (into {} (map (fn [support]
                                (let [premise (tms/support-premise support)]
-                                 [premise (some-> (get states premise) tms/epoch)])))
+                                 [(premise-name network premise) (some-> (get states premise) tms/epoch)])))
                      (tms/distributed-supports value)))))))
 
 (defn- console-messages [network input target display]
@@ -81,19 +104,20 @@
                                    (keep (fn [{origin :source tick :timestamp :keys [clock/label]}]
                                            (when (and (some? origin)
                                                       (not= [origin tick] [source timestamp]))
-                                             [(or label origin) tick])))
+                                             [(or label (source-name network origin) origin) tick])))
                                    evidence)]
                 (request (event/source fact) (event/timestamp fact)
                          (cond-> {:source source
-                                  :label (some #(when (= source (:source %)) (:clock/label %)) evidence)
+                                  :label (or (some #(when (= source (:source %)) (:clock/label %)) evidence)
+                                             (source-name network source))
                                   :premises (vec (distinct (mapcat :clock/premises evidence)))
                                   :active? (event/active? fact)}
                            (seq upstream) (assoc :event-dependencies upstream)
-                           (event/active? fact) (merge (print-payload (event/event-value fact) display))))))
+                           (event/active? fact) (merge (print-payload network (event/event-value fact) display))))))
             events)
       (when-not (value/unusable? v)
         [(request nil (or (:runtime/commit-tick (net/net-dict-or-empty network)) 0)
-                  (assoc (print-payload v display) :active? true))]))))
+                  (assoc (print-payload network v display) :active? true))]))))
 
 (def console
   (unary-stage 'console:out

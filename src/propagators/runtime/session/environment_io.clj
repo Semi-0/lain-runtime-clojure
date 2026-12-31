@@ -31,6 +31,13 @@
   [file]
   (.getCanonicalFile (io/file file)))
 
+(defn- import-file [state path]
+  ;; Relative imports belong to this terminal project, even in a late branch.
+  ;; Embedded sessions without a project keep their own working directory.
+  (let [file (io/file path)
+        root (:terminal/root state)]
+    (canonical-file (if (or (.isAbsolute file) (nil? root)) file (io/file root path)))))
+
 (defn sha-256
   [^bytes bytes]
   (let [digest (.digest (MessageDigest/getInstance "SHA-256") bytes)]
@@ -150,7 +157,7 @@
 
 (defn load-lain-state
   [runtime-state {:keys [file revision]} drain-effects]
-  (let [canonical (canonical-file file)
+  (let [canonical (import-file runtime-state file)
         path (ensure-loadable-path! runtime-state canonical)
         bytes (Files/readAllBytes (.toPath canonical))
         digest (sha-256 bytes)
@@ -221,7 +228,7 @@
 
 (defn install-primitive-environment
   [runtime-state {:keys [file entry revision]}]
-  (let [canonical (canonical-file file)
+  (let [canonical (import-file runtime-state file)
         digest (file-digest canonical)
         bindings (read-primitive-bindings canonical entry)
         extension-id [:live-primitive-environment
@@ -492,9 +499,15 @@
 
 (defn load-lain
   [services runtime-state request]
-  (load-lain-state runtime-state
-                   (:boundary/payload request)
-                   (:drain-environment-effects services)))
+  (let [{:keys [file revision] :as payload} (:boundary/payload request)]
+    (if-let [prepare! (get-in runtime-state [:runtime/options :libraries file])]
+      ;; Only libraries explicitly supplied by the session host are importable.
+      ;; Use the same extension API as projects, with an isolated candidate.
+      (let [candidate (atom runtime-state)]
+        (prepare! candidate)
+        {:state @candidate
+         :receipt {:status :loaded :library file :revision revision :diagnostics []}})
+      (load-lain-state runtime-state payload (:drain-environment-effects services)))))
 
 (defn load-blocks
   [services runtime-state request]

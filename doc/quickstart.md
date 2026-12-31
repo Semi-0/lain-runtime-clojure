@@ -7,8 +7,8 @@ Lain is an experimental coordination language built on propagators, and a slight
 On Linux x86_64 or ARM64, use Bash, curl, tar, coreutils, and flock. The distribution includes Java, the compiler, and the runtime dependencies.
 
 ```bash
-curl -fLO https://github.com/Semi-0/lain/releases/download/v0.1.0-alpha.1/install.sh
-bash install.sh v0.1.0-alpha.1
+curl -fLO https://github.com/Semi-0/lain/releases/download/v0.1.0-alpha.2/install.sh
+bash install.sh v0.1.0-alpha.2
 export PATH="$HOME/.local/bin:$PATH"
 lain --version
 lain help
@@ -67,3 +67,23 @@ previous and candidate archives and checksums under separate version
 directories, then run `release/install-test.nix` with a pinned Nixpkgs package
 set and the release asset directory. Run the VM on each supported architecture
 before publishing the tested assets.
+
+## Source imports
+
+Use the same file with `lain run FILE` for explicit output or
+`lain repl FILE` to continue with interactive results. To load a package
+in an empty REPL, enter the same expression as in a file.
+
+| Expression | Adds to this session |
+| --- | --- |
+| `(load-lain "math.lain")` | Lain definitions from a file relative to the entry directory |
+| `(load-lain "lain:world")` | Immutable snapshots, actions, observations and situations |
+| `(load-lain "lain:ddb")` | World and dependency-directed search over candidate networks or finite values |
+| `(load-lain "lain:ttms")` | Versioned inputs, triggered state transitions and network messages |
+| `(load-lain "lain:reflection")` | `network:once`, `neighbors` and `node-info` |
+
+The terminal already provides the console, clocks, combinators and tracer.
+In a bare REPL the entry directory is the current directory. Each bundled
+package installs once per session. A new process starts with a new session.
+Local projects can still add trusted Clojure extensions and JARs in
+`lain.edn`. Read the manifest and any imported code before running a project.

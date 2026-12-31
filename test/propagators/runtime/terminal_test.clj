@@ -138,3 +138,39 @@
                    (|> reading (slot 'temperature) console:out))")]
     (is (nil? (get-in loaded [:load-result :error])))
     (is (= [42] (mapv :value @output)))))
+
+(deftest imports-use-the-entry-directory-in-files-and-in-the-live-session
+  (let [dir (Files/createTempDirectory "lain-import" (make-array FileAttribute 0))
+        file #(.toFile (.resolve dir ^String %))
+        out (atom [])]
+    (try
+      (spit (file "math.lain") "(define triple (network [x] (* 3 x)))")
+      (spit (file "input.lain") "(define sample (ttms:init 3 1))")
+      (spit (file "main.lain")
+            "(load-lain \"lain:ttms\")
+             (load-lain \"math.lain\")
+             (console:out (triple 14))")
+      (let [s (project/open-project {:file (file "main.lain") :console-writer #(swap! out conj (:value %))})
+            submit #(project/submit-source! s {:source % :client-id "repl"})]
+        (try
+          (is (= [42] @out))
+          (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Failed to import absent.lain"
+                                (submit "(load-lain \"absent.lain\")")))
+          (submit "(load-lain \"lain:ttms\") (load-lain \"input.lain\")
+                   (console:out (triple sample))")
+          (is (= [42 9] @out))
+          (finally (project/close! s))))
+      (spit (file "main.lain") "(load-lain \"lain:typo\")")
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Failed to import lain:typo"
+                            (project/open-project {:file (file "main.lain")})))
+      (finally
+        (doseq [f (.listFiles (.toFile dir))] (Files/delete (.toPath f)))
+        (Files/delete dir)))))
+
+(deftest reflection-can-be-imported-as-a-source-library
+  (let [s (project/open-project {})]
+    (try
+      (project/submit-source! s {:source "(load-lain \"lain:reflection\")
+                                           (load-lain \"lain:reflection\")"})
+      (is (contains? (:session/extensions @s) :lain/reflection))
+      (finally (project/close! s)))))

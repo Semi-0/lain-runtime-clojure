@@ -1,3 +1,5 @@
+(load-lain "lain:world")
+
 (define baseline 10)
 (define root (world:current))
 (define parent-world (world:define root "candidate" "(+ baseline 1)"))

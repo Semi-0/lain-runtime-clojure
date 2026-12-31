@@ -44,6 +44,20 @@
         (throw (ex-info "|> expects an input" {})))
       {:effects (chain-effects context input stages output)})}))
 
+(defn install-struct
+  "Bind the fields of a structure to ordinary live cells."
+  [network slots output]
+  (when-not (and (every? (comp symbol? first) slots)
+                 (= (count slots) (count (set (map first slots)))))
+    (throw (ex-info "struct requires distinct symbol keys such as 'temperature" {})))
+  (let [[network props]
+        (reduce (fn [[current props] [key endpoint]]
+                  (let [[id next] ((obj/p:slot key endpoint output) current)]
+                    [next (conj props id)]))
+                [(nb/seed-cell network output (obj/empty-accessor-network)) []]
+                slots)]
+    [network props output]))
+
 (def struct-operator
   (operator/operator-closure
    {:name 'struct
@@ -51,18 +65,10 @@
     (fn [network args output]
       (when (odd? (count args))
         (throw (ex-info "struct expects key/value pairs" {})))
-      (let [slots (mapv (fn [[key endpoint]] [(input/payload network key) endpoint])
-                        (partition 2 args))]
-        (when-not (and (every? (comp symbol? first) slots)
-                       (= (count slots) (count (set (map first slots)))))
-          (throw (ex-info "struct requires distinct symbol keys such as 'temperature" {})))
-        (let [[network props]
-              (reduce (fn [[current props] [key endpoint]]
-                        (let [[id next] ((obj/p:slot key endpoint output) current)]
-                          [next (conj props id)]))
-                      [(nb/seed-cell network output (obj/empty-accessor-network)) []]
-                      slots)]
-          [network props output])))}))
+      (install-struct network
+                      (mapv (fn [[key endpoint]] [(input/payload network key) endpoint])
+                            (partition 2 args))
+                      output))}))
 
 (def compose-operator
   (operator/operator-closure

@@ -143,3 +143,12 @@
       (finally
         (.delete entry)
         (.delete exported)))))
+
+(deftest imports-use-the-same-compiler-in-files-and-in-the-repl
+  (let [source (slurp "examples/choose.lain")
+        file (session-output ["run" "examples/choose.lain"] "(session:undefined)\n(session:quit)\n")
+        live (session-output [] (str source "\n(session:undefined)\n(session:quit)\n"))]
+    (doseq [{:keys [out err]} [file live]]
+      (is (= ["[]"] (str/split-lines err)))
+      (is (every? (set (str/split-lines out)) ["15" "[[shift ten 1]]"])))
+    (is (= 2 (count (str/split-lines (:out file)))))))

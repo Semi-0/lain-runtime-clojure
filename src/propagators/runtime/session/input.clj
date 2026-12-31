@@ -329,7 +329,10 @@
                 {:client-id client-id
                  :blocks installed
                  :error failure})
-              (let [settled (perform-boundary-effects next-state)
+              (let [settled (if (next remaining)
+                              (dissoc (perform-boundary-effects (assoc next-state :source/pending? true))
+                                      :source/pending?)
+                              (perform-boundary-effects next-state))
                     block (peek (:external-sources settled))]
                 (recur settled (next remaining) (conj installed block)))))
           (do

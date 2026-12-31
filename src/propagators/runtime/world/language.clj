@@ -125,11 +125,12 @@
 (defn prepare!
   "Install the opt-in world library before loading its consumers."
   [session]
-  (runtime/install-session-extension!
-   session (extension/extension-bundle {:id :lain/world :bindings (bindings) :effects []})
-   {:outbox-id (runtime-ids/boundary-outbox-id)})
-  (doseq [resource ["world.lain" "situation.lain"]]
-    (loader/load-source! session (slurp (io/resource (str "propagators/runtime/world/" resource)))))
+  (when-not (get-in @session [:session/extensions :lain/world])
+    (runtime/install-session-extension!
+     session (extension/extension-bundle {:id :lain/world :bindings (bindings) :effects []})
+     {:outbox-id (runtime-ids/boundary-outbox-id)})
+    (doseq [resource ["world.lain" "situation.lain"]]
+      (loader/load-source! session (slurp (io/resource (str "propagators/runtime/world/" resource))))))
   session)
 
 (defn publish!
@@ -143,3 +144,9 @@
      (-> state
          (input/apply-program-updates [{:cell-id root-id :update (world/capture session)}])
          input/runtime-cycle-for-input))))
+
+(defn publish-when-requested! [session]
+  (let [n (:program/net @session)]
+    (when (and (seq (:outputs (get (net/net-graph n) root-id)))
+               (value/nothing? (strongest n root-id)))
+      (publish! session))))

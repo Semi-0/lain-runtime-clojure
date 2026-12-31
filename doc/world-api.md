@@ -7,8 +7,8 @@ Heuristic's World Search experiment.
 
 ## Use the Lain library
 
-Put `{:world true}` in `lain.edn` next to the entry file. Run the examples
-from the runtime repository or the installed preview's version directory:
+Start a file with `(load-lain "lain:world")`. Run the examples
+from the runtime repository or the installed preview's version directory.
 
 ```bash
 lain run examples/worlds/branch.lain
