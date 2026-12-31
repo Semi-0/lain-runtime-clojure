@@ -19,13 +19,6 @@ for i in "${!paths[@]}"; do
     fi
 done
 cp -R "$jre" "$stage/jre"
-# Meander enables reflection warnings in its ClojureScript value helper.
-# Compile just that namespace here so startup never has to compile it.
-mkdir "$stage/lib/aot"
-printf -v jars '%s:' "$stage"/lib/*.jar
-"$stage/jre/bin/java" -Dclojure.compile.path="$stage/lib/aot" -cp "${jars%:}" \
-    clojure.main -e "(require 'clojure.core.specs.alpha 'clojure.walk 'clojure.zip)
-                     (compile 'meander.util.epsilon)"
 cp release/{lain,install.sh} "$stage/"
 chmod +x "$stage/lain"
 cp -R examples doc "$stage/"

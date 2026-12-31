@@ -155,9 +155,9 @@
   (let [old (:terminal/printed before)
         new (:terminal/printed after)]
     (and (not (identical? old new))
-         (some (fn [[[kind target input :as id] cursor]]
+         (some (fn [[[kind target input :as id] {:keys [cursor]}]]
                  (and (= :terminal/console kind) (or (= cell target) (= cell input))
-                      (not= cursor (get old id))))
+                      (not= cursor (get-in old [id :cursor]))))
                new))))
 
 (defn- console-messages [network input target display]

@@ -1,22 +1,25 @@
 (ns propagators.runtime.boundary.terminal
-  "Deliver console output requested by a terminal network.")
+  "Deliver console output requested by a terminal network."
+  (:require [propagators.infra.datastructures.event :as event]))
 
 (defn- record-terminal-output [state request]
   (let [id (:boundary/id request)
-        {:keys [source value active? premises label] :as payload} (:boundary/payload request)
+        prior (get-in state [:terminal/printed id])
+        epoch (:boundary/epoch request)
+        {:keys [source value active? premises] :as payload} (:boundary/payload request)
         provenance (select-keys payload [:premise-epochs :event-dependencies :dependencies :conflict])
-        timestamp (when source (:boundary/epoch request))
-        cursor [timestamp value active? premises provenance]]
-    (if-let [write-line (get-in state [:runtime/options :console-writer])]
-      (if (= cursor (get-in state [:terminal/printed id]))
-        state
-        (do
-          (when active?
-            (write-line (cond-> (assoc provenance :value value :source (or label source)
-                                                 :premises premises)
-                          (some? timestamp) (assoc :timestamp timestamp))))
-          (assoc-in state [:terminal/printed id] cursor)))
-      state)))
+        timestamp (when source epoch)
+        cursor [timestamp value active? premises provenance]
+        write-line (get-in state [:runtime/options :console-writer])]
+    ;; An effect can settle another network and drain a newer request before
+    ;; the outer drain resumes. Compare revisions only within this output port.
+    (if (or (nil? write-line) (and prior (not (event/later? epoch (:epoch prior)))))
+      state
+      (do
+        (when (and active? (not= cursor (:cursor prior)))
+          (write-line (cond-> (assoc provenance :value value :source source :premises premises)
+                        (some? timestamp) (assoc :timestamp timestamp))))
+        (assoc-in state [:terminal/printed id] {:epoch epoch :cursor cursor})))))
 
 (defn handle-print [_services state request]
   {:state (record-terminal-output state request)})

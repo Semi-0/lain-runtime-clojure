@@ -1,6 +1,7 @@
 (ns propagators.runtime.cli-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
+            [propagators.runtime.boundary.terminal :as terminal]
             [propagators.runtime.cli :as cli]
             [propagators.runtime.project :as project]
             [propagators.runtime.session.clients :as clients]
@@ -50,6 +51,18 @@
       (is (= "9\n" (:out (session-output ["repl" (.getPath entry)]
                                         "(+ loaded 1)\n(session:quit)\n"))))
       (finally (.delete entry)))))
+
+(deftest nested-delivery-cannot-replay-an-older-value-or-revive-a-retracted-event
+  (let [out (atom [])
+        deliver (fn [s [id epoch value]]
+                  (:state (terminal/handle-print
+                           nil s {:boundary/id id :boundary/epoch epoch
+                                  :boundary/payload {:value value :active? (some? value)
+                                                     :source id}})))]
+    (reduce deliver {:runtime/options {:console-writer #(swap! out conj (:value %))}}
+            [[:a 3 :new] [:a 1 :old] [:b 1 :independent] [:a 3 :new]
+             [:a 5 nil] [:a 4 :stale] [:a 6 :restored]])
+    (is (= [:new :independent :restored] @out))))
 
 (deftest console-explains-contradiction-with-or-without-an-existing-listener
   (let [conflict "Contradiction in a\n  1\n  2\n"]

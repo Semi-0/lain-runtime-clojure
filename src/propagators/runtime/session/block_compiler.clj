@@ -4,8 +4,7 @@
   Applications are rewritten into ordinary dependency-declaration terms. The
   declaration watches the compiled application's raw result and premise cells,
   records dependency metadata on that result, and returns the raw binding."
-  (:require [meander.epsilon :as m]
-            [propagators.compiler.cps-core :as compiler]
+  (:require [propagators.compiler.cps-core :as compiler]
             [propagators.compiler.compiler.declarations :as declarations]
             [propagators.compiler.language.ast :as ast]
             [propagators.compiler.model.closure-value :as closure-value]
@@ -19,24 +18,21 @@
             [propagators.infra.network :as net]
             [propagators.infra.network-builder :as nb]))
 
+;; Meander 0.0.650 enables reflection warnings inside its own namespace.
+;; Omit only the known ClojureScript JSValue fallback on the JVM. Forward
+;; every other diagnostic, including those emitted before a failed require.
+(let [log (java.io.StringWriter.)]
+  (try
+    (binding [*err* log] (require '[meander.epsilon :as m]))
+    (finally
+      (.write ^java.io.Writer *err*
+              (.replace (str log)
+                        "Reflection warning, meander/util/epsilon.cljc:758:24 - reference to field val can't be resolved.\n"
+                        "")))))
+
 (def dependency-term-name :compiler-2/block-application-dependence)
 (def supported-input-term-name :compiler-2/block-supported-input)
 (def definition-term-name :compiler-2/block-versioned-definition)
-
-(defn settle-current-props
-  "The compiler already ran current topology to equilibrium; do not replay it."
-  [network _prop-ids]
-  network)
-
-(defn deferred-semantic-graph
-  "Ordinary versioned commits retain topology receipts and project on trace."
-  [_compiled _network]
-  {:nodes {}
-   :node-aliases {}
-   :values {}
-   :node-ui {}
-   :expansions {}
-   :edges []})
 
 (defn- application-input-ids
   [network topology]
