@@ -76,18 +76,10 @@
 (defn- temporal? [v]
   (and (net/network? v) (event/event-protocol-value? v)))
 
-(defn- reading [v]
-  ;; A premise can carry the event history instead of its projection. The
-  ;; event merge checks agreement, absence and conflict before we read it.
-  (if (temporal? v)
-    (let [p (if (event/event-projection? v) v (event/strongest-value v))]
-      (if (value/unusable? p) p (event/event-value (first (event/projection-facts p)))))
-    v))
-
 (defn- wire [n definitions [left right]]
   ;; A supported value can supersede an unsupported literal during merge.
   ;; The initial observation is part of the question and must remain fixed.
-  (let [a (reading (base n left)) b (reading (base n right))]
+  (let [a (event/reading (base n left)) b (event/reading (base n right))]
     {:left (get definitions left left) :right (get definitions right right)
      :expected (cond (not (value/unusable? a)) a (not (value/unusable? b)) b)}))
 
@@ -140,7 +132,7 @@
 (defn- observation [s {:keys [left right expected]}]
   (let [cells (cond-> [left] right (conj right))
         rows (mapv #(situation/observe s %) cells)
-        readings (mapv (comp reading :value) rows)
+        readings (mapv (comp event/reading :value) rows)
         seen (filterv (complement value/unusable?) readings)
         conflict? (some value/contradiction? readings)]
     (cond-> {:pending? (some value/nothing? readings)

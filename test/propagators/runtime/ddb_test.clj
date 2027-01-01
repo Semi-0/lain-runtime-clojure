@@ -328,3 +328,31 @@
     (is (= '[completed [[fixed]]] ((juxt :status :answers) conflict)))
     (is (= '[[estimate sensor]] (get-in conflict [:nogoods 0 :literals])))
     (is (= 'contradiction (get-in conflict [:nogoods 0 :reason])))))
+
+(deftest a-clocked-arm-keeps-every-choice-needed-to-reject-an-answer
+  (let [s (fresh (atom []))
+        source "(load-lain \"lain:ttms\")
+                (define g (ttms:init true 1))
+                (define a ((hypo-net 'one) [x] (+ x 1)))
+                (define a ((hypo-net 'two) [x] (+ x 2)))
+                (define b ((hypo-net 'ten) [x] (+ x 10)))
+                (define b ((hypo-net 'twenty) [x] (+ x 20)))
+                (ddb:open b a)
+                (define subtotal (if g (a 0) 42))
+                (define fits (= (+ subtotal (b 0)) 12))
+                (ddb:close fits)
+                (ddb:solve-all fits)"
+        initial (submit s source)
+        inactive (submit s "(ttms:send g 2 false)")
+        restored (submit s "(ttms:send g 3 true)")
+        exclusions #(set (map :literals (:nogoods %)))]
+    ;; Rejecting 'ten alone after 'one fails would hide [ten two].
+    (doseq [[r t] [[initial 1] [restored 3]]]
+      (is (= 'completed (:status r)))
+      (is (= '[[ten two]] (:answers r)))
+      (is (= '#{[[b ten] [a one]] [[b twenty] [a one]] [[b twenty] [a two]]}
+             (exclusions r)))
+      (is (= #{t} (set (map :timestamp (mapcat :evidence (:nogoods r)))))))
+    (is (= 'unsatisfiable (:status inactive)))
+    (is (empty? (:answers inactive)))
+    (is (= '#{[[b ten]] [[b twenty]]} (exclusions inactive)))))

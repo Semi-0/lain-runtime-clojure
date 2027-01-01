@@ -203,6 +203,7 @@
                        (event/event-fact
                         {:input-id out :source (event/source fact)
                          :timestamp (event/timestamp fact) :source-state (event/source-state fact)
+                         :supports (event/fact-supports fact)
                          :evidence (event/fact-evidence fact)
                          :value (when (event/active? fact)
                                   (project (event/event-value fact)))})))

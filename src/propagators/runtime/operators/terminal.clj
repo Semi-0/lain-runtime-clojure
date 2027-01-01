@@ -34,6 +34,7 @@
             {:input-id target :source (event/source fact)
              :timestamp (event/timestamp fact) :source-state (event/source-state fact)
              :value (when (event/active? fact) (f (event/event-value fact)))
+             :supports (event/fact-supports fact)
              :evidence (event/fact-evidence fact)})))
 
 (def substitute
@@ -79,16 +80,32 @@
                         (some-> (get-in view [:tms/premises p]) tms/epoch)]))
         premises))
 
+(defn- supported-epochs [network value]
+  (let [view (tms/tms-view (tms/distributed-slots value))]
+    (epochs network view (mapcat tms/supports
+                                 (tms/active-claims-for view tms/distributed-proposition)))))
+
+(defn- origins [network evidence]
+  (into #{} (keep (fn [{:keys [source timestamp clock/label]}]
+                    (when source
+                      [(or label (source-name network source) source) timestamp])))
+        evidence))
+
+(defn- inherited-epochs [network supports]
+  (into {} (for [{:support/keys [premise epoch]} supports]
+             [(premise-name network premise) epoch])))
+
 (defn- print-payload [network value display]
-  (let [base (tms/distributed-base-value value)
-        sources (dependency/sources base)]
+  (let [inner (tms/distributed-base-value value)
+        base (event/reading inner)
+        sources (dependency/sources base)
+        premises (merge (inherited-epochs network (event/supports inner))
+                        (when (tms/distributed-value? value) (supported-epochs network value)))]
     (cond-> {:value (display (dependency/unwrap base))}
       (seq sources) (assoc :dependencies sources)
-      (tms/distributed-value? value)
-      (assoc :premise-epochs
-             (let [view (tms/tms-view (tms/distributed-slots value))]
-               (epochs network view (mapcat tms/supports
-                                             (tms/active-claims-for view tms/distributed-proposition))))))))
+      (event/event-protocol-value? inner)
+      (assoc :event-dependencies (origins network (event/combined-evidence [inner])))
+      (seq premises) (assoc :premise-epochs premises))))
 
 (defn- direct-claims [n id]
   ;; A plain merge keeps only the contradiction. Its incoming definition
@@ -110,17 +127,15 @@
         evidence (event/fact-evidence fact)
         label (or (some #(when (= source (:source %)) (:clock/label %)) evidence)
                   (source-name n source))
-        upstream (into #{}
-                       (keep (fn [{origin :source tick :timestamp :keys [clock/label]}]
-                               (when (and (some? origin)
-                                          (not= [origin tick] [source timestamp]))
-                                 [(or label (source-name n origin) origin) tick])))
-                       evidence)]
+        upstream (origins n (remove #(and (= source (:source %))
+                                          (= timestamp (:timestamp %))) evidence))]
     (cond-> {:source (or label source) :timestamp timestamp
              :premises (vec (distinct (mapcat :clock/premises evidence)))
              :active? (event/active? fact)}
       (seq upstream) (assoc :event-dependencies upstream)
-      (event/active? fact) (merge (print-payload n (event/event-value fact) display)))))
+      (event/active? fact) (merge (print-payload n (event/event-value fact) display))
+      (seq (event/fact-supports fact))
+      (update :premise-epochs merge (inherited-epochs n (event/fact-supports fact))))))
 
 (defn- conflict-payload [n id v]
   (let [content (net/network-cell-content n id)
@@ -129,9 +144,12 @@
         events (event/active-facts content)
         claims (cond
                  (seq active)
-                 (for [c active]
-                   (assoc (print-payload n (tms/claim-value c) identity)
-                          :premise-epochs (epochs n view (tms/supports c))))
+                 (for [c active
+                       :let [v (tms/claim-value c)]
+                       item (if (event/event-content? v)
+                              (map #(event-payload n % identity) (event/active-facts v))
+                              [(print-payload n v identity)])]
+                   (update item :premise-epochs merge (epochs n view (tms/supports c))))
                  (seq events) (map #(event-payload n % identity) events)
                  :else (direct-claims n id))]
     {:value value/contradiction
@@ -144,10 +162,13 @@
 (defn supported-result
   "Use the same conflict explanation and premise labels for a live query."
   [network cell]
-  (let [v (input/payload network cell)]
+  (let [v (input/payload network cell)
+        current (event/current (tms/distributed-base-value v))]
     (cond
-      (value/contradiction? v) (conflict-payload network cell v)
-      (tms/distributed-value? v) (print-payload network v identity))))
+      (value/contradiction? current) (conflict-payload network cell current)
+      (and (not (value/nothing? current))
+           (or (tms/distributed-value? v) (seq (event/supports current))))
+      (print-payload network v identity))))
 
 (defn printed? [before after cell]
   ;; A console sink has no return value. A listener can also print the
@@ -161,20 +182,25 @@
                new))))
 
 (defn- console-messages [network input target display]
-  (let [events (facts network input)
-        v (input/payload network input)
+  (let [v (input/payload network input)
+        base (tms/distributed-base-value v)
+        current (event/current base)
+        nested? (event/event-content? base)
+        events (if nested? (event/latest-facts base) (facts network input))
         request (fn [source epoch content]
                   (let [id [:terminal/console target input source]]
                     (boundary/outbox-message [id epoch] {:boundary/effect true :boundary/id id
                                        :boundary/port :terminal :boundary/kind :terminal/print
                                        :boundary/payload content :boundary/epoch epoch})))]
-    (if (and (seq events) (not (value/contradiction? v)))
-      (mapv #(request (event/source %) (event/timestamp %) (event-payload network % display))
+    (if (and (seq events) (not (value/contradiction? current)))
+      (mapv #(request (event/source %) (event/timestamp %)
+                      (cond-> (event-payload network % display)
+                        nested? (update :premise-epochs merge (supported-epochs network v))))
             events)
       (when-not (value/nothing? v)
         [(request nil (or (:runtime/commit-tick (net/net-dict-or-empty network)) 0)
-                  (assoc (if (value/contradiction? v)
-                           (conflict-payload network input v)
+                  (assoc (if (value/contradiction? current)
+                           (conflict-payload network input current)
                            (print-payload network v display))
                          :active? true))]))))
 

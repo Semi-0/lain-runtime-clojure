@@ -4,6 +4,7 @@
   (:require [propagators.compiler.model.env :as env]
             [propagators.infra.cells.cell :as cell]
             [propagators.infra.cells.value :as value]
+            [propagators.infra.datastructures.event :as event]
             [propagators.infra.datastructures.tms.core :as tms]
             [propagators.infra.graph :as graph]
             [propagators.infra.ids :as ids]
@@ -66,7 +67,8 @@
         network (.-network world)
         content (net/network-cell-content network id)
         projection (net/network-cell-strongest network id)
-        base (tms/distributed-base-value projection)
+        base (event/current (tms/distributed-base-value projection))
+        inherited (event/supports base)
         view (tms/tms-view (tms/distributed-slots content))]
     {:cell id
      :value base
@@ -76,8 +78,11 @@
                (seq (:tms/inactive-claims view)) :stale
                :else :pending)
      :open? (open-cell? network id)
-     :evidence (into #{} (map tms/support-data) (tms/distributed-supports content))
-     :versions (into #{} (map tms/premise-state-data) (vals (:tms/premises view)))}))
+     :evidence (into (set (map #(dissoc % :support/epoch) inherited))
+                     (map tms/support-data) (tms/distributed-supports content))
+     :versions (into (set (for [{:support/keys [premise epoch]} inherited :when (some? epoch)]
+                            {:tms/premise premise :tms/epoch epoch :tms/active? true}))
+                     (map tms/premise-state-data) (vals (:tms/premises view)))}))
 
 (defn inspect
   "Read a world cell and its neighboring propagator IDs."
