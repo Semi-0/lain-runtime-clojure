@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(realpath "${1:?pass unpacked alpha.3 package}")
+test "$(cat "$root/VERSION")" = v0.1.0-alpha.3
+test "$(head -1 "$root/BUILD-INFO")" = 1fc9abed89a67d89de7d3a0088e9fe316b52b853
+printf -v jars '%s:' "$root"/lib/*
+cd "$(dirname "$0")"
+exec "$root/jre/bin/java" -XX:ActiveProcessorCount=2 -Xms512m -Xmx3g -cp "${jars%:}" clojure.main experiment.clj "${2:-forward}"
