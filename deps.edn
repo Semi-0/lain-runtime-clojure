@@ -1,10 +1,10 @@
 {:paths ["src"]
  :deps {io.github.Semi-0/lain-infrastructure
         {:git/url "https://github.com/Semi-0/lain-infrastructure.git"
-         :git/sha "2ac9d2932dcffc5694c6f8648a8abc01085c121f"}
+         :git/sha "85960f11ceef2ebe5eab1c873b43f89773733bb0"}
         io.github.Semi-0/lain-compiler
         {:git/url "https://github.com/Semi-0/lain-compiler.git"
-         :git/sha "b6ad62693e322e4d95e894e9f4e811072ddf8cf3"}
+         :git/sha "ee7a926e101506b91d82a3d839d8dfac9c6bb398"}
         meander/epsilon {:mvn/version "0.0.650"}}
  :aliases {:test {:extra-paths ["test" "dev"]
                   :main-opts ["-m" "run-tests"]}
