@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+pkg=$(realpath "${1:?pass unpacked Linux alpha.3 root}")
+test "$(head -1 "$pkg/BUILD-INFO")" = 1fc9abed89a67d89de7d3a0088e9fe316b52b853
+printf -v jars '%s:' "$pkg"/lib/*
+exec "$pkg/jre/bin/java" -XX:ActiveProcessorCount=2 -Xms512m -Xmx3g -cp "${jars}dev" clojure.main -m autonomous.probe "${@:2}"

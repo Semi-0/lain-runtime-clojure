@@ -1,0 +1,96 @@
+;; One worker at a prefix broadcasts a job per remaining value.
+;; Mailboxes and sibling order belong to the transport.
+(define local:open
+  (network [s]
+    (define choice
+      (data:get (data:get s 'choices)
+                (data:count (data:get s 'assignment))))
+
+    (data:put s 'fan (data:get choice 'values)
+                'ref (data:get choice 'cell)
+                'next local:choose)))
+
+(define local:choose
+  (network [s]
+    (define ref
+      (data:get s 'ref))
+
+    (define value
+      (data:get s 'item))
+
+    (define assignment
+      (data:bind (data:get s 'assignment) ref value))
+
+    (define proof
+      (fact:match (data:get s 'knowledge) (data:get s 'ports) ref assignment))
+
+    (data:put s 'assignment assignment
+                'proposal (world:tell ref value)
+                'proof proof
+                'next (data:pick (= proof 'none) local:check local:pruned))))
+
+(define local:pruned
+  (network [s]
+    (data:put s 'status 'pruned 'next 'done)))
+
+(define local:check
+  (network [s]
+    (define child
+      (situation:child (data:get s 'situation) (data:get s 'proposal)))
+
+    (define assignment
+      (data:get s 'assignment))
+
+    (define choices
+      (data:get s 'choices))
+
+    (define facts
+      (fact:inspect child (data:get s 'checks) choices assignment))
+
+    (define complete
+      (= (data:count assignment) (data:count choices)))
+
+    (define leaf
+      (data:pick (data:get facts 'pending?) 'pending 'answer))
+
+    (define failed
+      (data:get facts 'failed?))
+
+    (define status
+      (data:pick failed 'conflict (data:pick complete leaf 'visit)))
+
+    (define proof
+      (data:get facts 'proof))
+
+    (data:put s 'situation child
+                'proof proof
+                'status status
+                'row (data:values assignment (data:get s 'outputs))
+                'send (data:pick failed (data:vector proof) (data:vector))
+                'next (data:pick (= status 'visit) local:open 'done))))
+
+;; This reduction is only valid after every job has replied.
+(define local:collect
+  (network [s]
+    (define rows
+      (data:get s 'tree))
+
+    (define pruned
+      (data:count (data:where-in rows 'status (data:vector 'pruned))))
+
+    (define waiting
+      (data:where-in rows 'status (data:vector 'pending)))
+
+    (define failed
+      (data:where-in rows 'status (data:vector 'conflict)))
+
+    (define answers
+      (data:where-in rows 'status (data:vector 'answer)))
+
+    (data:put s 'answers (data:column answers 'row)
+                'pending (data:pick (data:empty? waiting) false true)
+                'pruned pruned
+                'tells (- (data:count rows) pruned)
+                'recoveries (data:count failed)
+                'nogoods (data:column failed 'proof)
+                'next ddb:finish)))
