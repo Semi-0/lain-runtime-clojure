@@ -300,3 +300,31 @@
     (is (= '[[relay twice]] (:answers r)))
     (is (= '#{[[policy once]] [[route tunnel] [policy twice]]}
            (set (map :literals (:nogoods r)))))))
+
+(deftest a-versioned-predicate-returned-by-a-hypothesis-stays-live
+  (let [s (fresh (atom []))
+        r (submit s "(load-lain \"lain:ttms\")
+                     (define flag (ttms:init true 1))
+                     (define gate ((hypo-net 'direct) [b] b))
+                     (define gate ((hypo-net 'inverse) [b] (= b false)))
+                     (define ready (gate flag))
+                     (ddb:close ready)
+                     (ddb:solve-all ready)")
+        reports [r (submit s "(ttms:send flag 2 false)") (submit s "(ttms:send flag 3 true)")]]
+    (is (= '[[[direct]] [[inverse]] [[direct]]] (mapv :answers reports)))
+    (is (= '[[[gate inverse]] [[gate direct]] [[gate inverse]]]
+           (mapv #(get-in % [:nogoods 0 :literals]) reports)))
+    (is (= [1 2 3] (mapv #(-> % :nogoods first :evidence first :timestamp) reports)))))
+
+(deftest a-conflict-behind-a-captured-input-rejects-only-the-dependent-choice
+  (let [s (fresh (atom []))
+        waiting (submit s "(define estimate ((hypo-net 'fixed) [n] 7))
+                           (define estimate ((hypo-net 'sensor) [n] (+ n lag)))
+                           (ddb:solve-all (= (estimate 5) 7))")
+        ready (submit s "(define lag 2)")
+        conflict (submit s "(define lag 3)")]
+    (is (= '[pending [[fixed]] []] ((juxt :status :answers :nogoods) waiting)))
+    (is (= '[[fixed] [sensor]] (:answers ready)))
+    (is (= '[completed [[fixed]]] ((juxt :status :answers) conflict)))
+    (is (= '[[estimate sensor]] (get-in conflict [:nogoods 0 :literals])))
+    (is (= 'contradiction (get-in conflict [:nogoods 0 :reason])))))

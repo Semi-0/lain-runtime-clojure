@@ -73,11 +73,15 @@
           :values ordered}))
      targets)))
 
+(defn- temporal? [v]
+  (and (net/network? v) (event/event-protocol-value? v)))
+
 (defn- reading [v]
-  ;; The event merge already checks agreement. An empty set projects to
-  ;; nothing and disagreeing readings project to a contradiction.
-  (if (and (net/network? v) (event/event-projection? v))
-    (event/event-value (first (event/projection-facts v)))
+  ;; A premise can carry the event history instead of its projection. The
+  ;; event merge checks agreement, absence and conflict before we read it.
+  (if (temporal? v)
+    (let [p (if (event/event-projection? v) v (event/strongest-value v))]
+      (if (value/unusable? p) p (event/event-value (first (event/projection-facts p)))))
     v))
 
 (defn- wire [n definitions [left right]]
@@ -136,19 +140,19 @@
 (defn- observation [s {:keys [left right expected]}]
   (let [cells (cond-> [left] right (conj right))
         rows (mapv #(situation/observe s %) cells)
-        ready (filterv #(= :ready (:status %)) rows)
-        seen (mapv (comp reading :value) ready)
-        conflict? (some #(= :contradiction (:status %)) rows)]
-    (cond-> {:pending? (< (count ready) (count rows))
+        readings (mapv (comp reading :value) rows)
+        seen (filterv (complement value/unusable?) readings)
+        conflict? (some value/contradiction? readings)]
+    (cond-> {:pending? (some value/nothing? readings)
              :failed? (or conflict?
                           (< 1 (count (distinct (cond-> seen (some? expected) (conj expected))))))
              :expected expected :observed seen :rows rows}
       conflict? (assoc :reason 'contradiction))))
 
-(defn- provenance [{v :value}]
+(defn- temporal-evidence [{v :value}]
   (cond
-    (value/contradiction? v) (value/contradiction-provenance v)
-    (and (net/network? v) (event/event-projection? v)) (event/evidence v)))
+    (value/contradiction? v) (filter :timestamp (value/contradiction-provenance v))
+    (temporal? v) (event/combined-evidence [v])))
 
 (defn inspect
   "Project a failed observation onto its supporting decisions. An opaque
@@ -163,7 +167,7 @@
                           (or (sources cell) (premises [target (assignment cell)])))
                         choices)
         literals (if (seq support) (select-keys assignment (map :cell support)) assignment)
-        origins (into #{} (mapcat provenance) (:rows failed))]
+        origins (into #{} (mapcat temporal-evidence) (:rows failed))]
     {:failed? (some? failed)
      :pending? (boolean (some :pending? rows))
      :proof (cond-> (assoc (select-keys failed [:expected :observed :reason]) :literals literals)
