@@ -8,6 +8,7 @@
             [propagators.compiler.model.env :as env]
             [propagators.compiler.model.env.index :as index]
             [propagators.compiler.model.operator-value :as operator]
+            [propagators.infra.cells.value :as value]
             [propagators.infra.ids :as ids]
             [propagators.infra.network :as net]
             [propagators.infra.network-builder :as nb]))
@@ -23,9 +24,12 @@
     (recur network parent)
     frame))
 
+(defn- primitive? [n root op id]
+  (and id (#{'+ '- '* '< '<= '> '>= '=} op)
+       (= id (index/local-binding-id n root op))))
+
 (defn- binary-relation [n root op id]
-  (check (and (#{'+ '- '* '< '<= '> '>= '=} op)
-              (= id (index/local-binding-id n root op))))
+  (check (primitive? n root op id))
   ;; Sample the very same primitive activation the compiler installed. Never
   ;; substitute a host expression for the operator or call an extension.
   (let [activate (operator/operator-activate (net/network-cell-strongest n id))
@@ -62,7 +66,7 @@
 (defn- compatible? [u v]
   (every? (fn [[key x]] (or (not (contains? v key)) (= x (v key)))) u))
 
-(defn describe
+(defn- finite-relation
   "Describe one acyclic finite question. Keep at most a pair of decisions
   per row. Dropping correlations can leave extra work for World search."
   [n frame calls definitions choices checks]
@@ -125,3 +129,55 @@
              :layers (vec (rseq (:layers projection)))}))))
     (catch clojure.lang.ExceptionInfo e
       (when-not (::opaque (ex-data e)) (throw e)))))
+
+(defn- closed-body? [n allowed? {[_ _ id] :args}]
+  (let [f (net/network-cell-strongest n id)
+        scope (app/captured-environment-key f)
+        info (app/callable-declaration f)
+        parameters (set (closure/closure-inputs info))]
+    (letfn [(pure? [expr]
+              (case (ast/type expr)
+                :symbol (parameters (ast/name expr))
+                :literal (scalar? (ast/value expr))
+                :apply (let [op (ast/name (ast/operator expr))]
+                         (and op (not (parameters op))
+                              (allowed? op (index/lexical-binding-id n op scope))
+                              (every? pure? (ast/args expr))))
+                false))]
+      (and scope (app/declaration-id-key f)
+           (pure? (declarations/closure-semantic-body info))))))
+
+(defn- closed-calls
+  "Certify stable inputs for a closed composition of value operations.
+  Follow compiled producers once. Never evaluate a hypothesis here."
+  [n frame calls definitions choices checks]
+  (let [root (root-frame n frame)
+        families (into {} (map (juxt :name :target)) choices)
+        hypotheses (filter #(= 'hypo-net (:op %)) calls)
+        content #(net/network-cell-content n %)
+        allowed? (fn [op id] (and id (or (= id (families op)) (primitive? n root op id))))]
+    (when (and (seq hypotheses) (= 1 (count checks)) (not (:right (first checks)))
+               (= (count families) (count choices))
+               (= (set (vals families)) (set (map (comp first :args) hypotheses)))
+               (every? #(value/nothing? (content %)) (vals families))
+               (every? #(closed-body? n allowed? %) hypotheses))
+      (let [producers (group-by :out calls)]
+        (loop [todo [(:left (first checks))] seen #{} inputs {}]
+          (if-let [id (peek todo)]
+            (let [todo (pop todo)
+                  v (content id)
+                  [{:keys [op operator args]} & more] (producers id)]
+              (cond
+                (seen id) (recur todo seen inputs)
+                (definitions id) (when (value/nothing? v)
+                                   (recur (conj todo (definitions id)) (conj seen id) inputs))
+                op (when (and (not more) (allowed? op operator) (value/nothing? v))
+                     (recur (into todo args) (conj seen id) inputs))
+                (scalar? v) (recur todo (conj seen id) (assoc inputs id v))))
+            inputs))))))
+
+(defn describe [n frame calls definitions choices checks]
+  (if-let [relation (finite-relation n frame calls definitions choices checks)]
+    {:relation relation}
+    (when-let [stable (closed-calls n frame calls definitions choices checks)]
+      {:stable stable})))

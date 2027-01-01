@@ -6,6 +6,7 @@
             [propagators.infra.cells.value :as value]
             [propagators.infra.datastructures.event :as event]
             [propagators.infra.network :as net]
+            [propagators.runtime.ddb.language :as ddb]
             [propagators.runtime.project :as project]
             [propagators.runtime.session.file-loader :as loader]
             [propagators.runtime.world :as world]))
@@ -214,3 +215,55 @@
     (doseq [id report]
       (let [events (event/facts (net/network-cell-content (:program/net @s) id))]
         (is (= [true false true] (mapv event/active? (sort-by event/timestamp events))))))))
+
+(def nested-routes
+  "(define route ((hypo-net 'relay) [n] (+ n 1)))
+   (define route ((hypo-net 'tunnel) [n] (+ n 3)))
+   (define motor ((hypo-net 'eco) [t] t))
+   (define motor ((hypo-net 'boost) [t] (- t 2)))
+   (define policy ((hypo-net 'direct) [n] (route n)))
+   (define policy ((hypo-net 'assisted) [n] (motor (route n))))
+   (define on-time (= (policy 4) 5))
+   (define report (ddb:solve-all on-time))")
+
+(deftest nested-search-reuses-only-supported-answers-and-direct-conflicts
+  (let [s (fresh (atom []))
+        retry "(define policy ((hypo-net 'retry) [n] (route (route n))))"
+        before (submit s nested-routes)
+        after (submit s retry)
+        replay (solve (str nested-routes retry))
+        proof-set #(set (map :literals (:nogoods %)))]
+    (is (= '[[relay eco direct] [relay eco assisted] [relay boost direct] [tunnel boost assisted]]
+           (:answers before) (:answers after) (:answers replay)))
+    (is (= (proof-set after) (proof-set replay)))
+    (is (= [13 8 15] (mapv :tells [before after replay])))
+    (is (= [3 2 5] (mapv :recoveries [before after replay])))
+    (is (= '[[tunnel boost assisted]]
+           (:answers (submit s "(require (= (route 4) 7))"))))))
+
+(deftest additions-to-opaque-or-changing-questions-need-fresh-worlds
+  (let [s (fresh (atom []))
+        original "(define route ((hypo-net 'walk) [n] (+ n lag)))
+                  (define policy ((hypo-net 'direct) [n] (route n)))
+                  (define report (ddb:solve-all (= (policy 4) 5)))"
+        retry "(define policy ((hypo-net 'retry) [n] (route (route n))))"]
+    (is (= 'pending (:status (submit s original))))
+    (is (= '[[walk direct]] (:answers (submit s "(define lag 1)"))))
+    (is (= 3 (:tells (submit s retry))))
+    (is (empty? (:answers (submit s "(define lag 3)"))))))
+
+(deftest recompiling-a-label-at-the-same-address-invalidates-old-proofs-and-answers
+  (let [compile-query (fn [walk bus extra]
+                        (let [s (fresh (atom []))]
+                          (submit s (str "(define route ((hypo-net 'walk) [n] (+ n " walk ")))
+                                          (define route ((hypo-net 'bus) [n] (+ n " bus ")))
+                                          (define policy ((hypo-net 'direct) [n] (route n)))
+                                          (ddb:solve-all (= (policy 4) 5))" extra))
+                          (first (vals (:ddb/queries @s)))))
+        original (compile-query 1 2 "")
+        changed (compile-query 9 1 "(define policy ((hypo-net 'retry) [n] (route (route n))))")]
+    (is (= (get-in original [:query :goal]) (get-in changed [:query :goal])))
+    (is (= '[[walk direct]] (get-in original [:report :answers])))
+    (is (= '[[route bus] [policy direct]] (get-in original [:report :nogoods 0 :literals])))
+    (is (= '[[bus direct]] (get-in changed [:report :answers])))
+    (is (not (#'ddb/reusable? original (:query changed))))))

@@ -123,16 +123,18 @@
                 (for [d (:blocked result) :when (seq d)]
                   {:literals d :reason 'unreachable})))))
 
+(defn- prefix? [xs ys]
+  (= xs (take (count xs) ys)))
+
 (defn- reusable? [prior query]
-  ;; Only an append to a certified finite relation may reuse old witnesses.
-  ;; A new constraint, another family or opaque code requires a fresh root.
-  (let [before (:query prior)]
-    (and (:relation before) (:relation query)
-         (= (select-keys before [:context :checks :goal])
-            (select-keys query [:context :checks :goal]))
+  (let [before (:query prior)
+        fields [:context :checks :goal :closed? :all? :limit :stable]]
+    (and (or (and (:relation before) (:relation query))
+             (and (:stable before) (:all? query) (= 'completed (get-in prior [:report :status]))))
+         (= (select-keys before fields) (select-keys query fields))
+         (prefix? (:bindings before) (:bindings query))
          (= (mapv :cell (:choices before)) (mapv :cell (:choices query)))
-         (every? (fn [[old new]]
-                   (= (:values old) (take (count (:values old)) (:values new))))
+         (every? (fn [[old new]] (prefix? (:values old) (:values new)))
                  (map vector (:choices before) (:choices query))))))
 
 (defn evaluate [state {:keys [choices limit checks closed? all? goal relation]} prior]

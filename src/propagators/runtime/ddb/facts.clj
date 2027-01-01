@@ -97,8 +97,16 @@
         calls (applications net ordered)
         by-op (group-by :op calls)
         order (mapcat :args (by-op 'ddb:open))
-        alternatives (set (map :out (by-op 'hypo-net)))
-        context (into [] (remove alternatives) (map #(get-in % [:compiled :cell]) ordered))
+        hypotheses (by-op 'hypo-net)
+        alternatives (set (map :out hypotheses))
+        context (into [] (keep-indexed (fn [i entry]
+                                         (when-not (alternatives (get-in entry [:compiled :cell]))
+                                           (nth external-sources i)))) ordered)
+        ;; IDs are positional. Recompiling a different body at the same
+        ;; address must not inherit the previous implementation's proofs.
+        bindings (mapv (fn [{[target label id] :args}]
+                         [target (base net label) (net/network-cell-strongest net id)])
+                       hypotheses)
         choices (choices net names calls order)
         wires (mapv :args (by-op '<->))
         checks (into (mapv #(wire net definitions %) wires)
@@ -118,12 +126,12 @@
         (do
           (when (and limit (not (and (integer? budget) (pos? budget))))
             (throw (ex-info "A branch limit must be a positive integer" {})))
-          {:out out :goal goal :choices choices :limit budget :context context
-           :all? (or (some? budget) (= op 'ddb:solve-all))
-           :closed? (boolean (closed goal))
-           :checks predicates
-           :relation (when-not limit
-                       (relations/describe net env calls definitions choices predicates))})))))
+          (merge {:out out :goal goal :choices choices :limit budget :context context
+                  :bindings bindings
+                  :all? (or (some? budget) (= op 'ddb:solve-all))
+                  :closed? (boolean (closed goal)) :checks predicates}
+                 (when-not limit
+                   (relations/describe net env calls definitions choices predicates))))))))
 
 (defn- observation [s {:keys [left right expected]}]
   (let [cells (cond-> [left] right (conj right))
