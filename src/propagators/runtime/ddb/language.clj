@@ -57,8 +57,9 @@
   (str/join ", " (map (fn [[family v]] (str family "=" v)) pairs)))
 
 (defn- describe [proofs]
-  (str/join "\n" (for [{:keys [literals expected observed]} proofs]
-                    (str (labels literals) " | " (pr-str observed) " expected " (pr-str expected)))))
+  (str/join "\n" (for [{:keys [literals expected observed reason]} proofs]
+                    (str (labels literals) " | " (pr-str (or reason observed))
+                         " expected " (pr-str expected)))))
 
 (defn- draw [tree]
   (str/join "\n"

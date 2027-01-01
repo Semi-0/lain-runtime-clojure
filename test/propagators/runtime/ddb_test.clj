@@ -4,6 +4,7 @@
             [propagators.compiler.lowering.application :as app]
             [propagators.compiler.model.env :as env]
             [propagators.infra.cells.value :as value]
+            [propagators.infra.datastructures.event :as event]
             [propagators.infra.network :as net]
             [propagators.runtime.project :as project]
             [propagators.runtime.session.file-loader :as loader]
@@ -147,3 +148,32 @@
                   (define match (= (+ c 1) 3)) (define result match)
                   (ddb:solve-all result)")]
     (is (= [[2]] (:answers r)))))
+
+(def clearance-query
+  "(define travel ((hypo-net 'walk) [hops] (+ hops 1)))
+   (define travel ((hypo-net 'rail) [hops] (+ hops 2)))
+   (require clearance)
+   (define fits (= (travel 4) 5))
+   (ddb:close fits)
+   (define report (ddb:solve-all fits))")
+
+(deftest temporal-checks-use-the-active-reading-and-preserve-its-evidence
+  (let [s (fresh (atom []))
+        scalar #(solve (str "(define clearance " % ") " clearance-query))
+        yes (scalar true)
+        no (scalar false)
+        settled (submit s (str "(load-lain \"lain:ttms\")
+                                (define clearance (ttms:init true 1)) " clearance-query))
+        denied (submit s "(ttms:send clearance 2 false)")
+        restored (submit s "(ttms:send clearance 3 true)")
+        conflict (submit s "(ttms:send clearance 3 false)")]
+    (is (= '[[walk]] (:answers yes) (:answers settled) (:answers restored)))
+    (is (= 'unsatisfiable (:status no) (:status denied)))
+    (is (= [[false] [false]] (mapv :observed (:nogoods denied))))
+    (is (= [[2] [2]] (mapv #(mapv :timestamp (:evidence %)) (:nogoods denied))))
+    (is (= '[[[travel rail]]] (mapv :literals (:nogoods restored))))
+    (is (= 'unsatisfiable (:status conflict)))
+    (is (= '[contradiction contradiction] (mapv :reason (:nogoods conflict)))))
+  (let [r (solve clearance-query)]
+    (is (= 'pending (:status r)))
+    (is (= '[[[travel rail]]] (mapv :literals (:nogoods r))))))

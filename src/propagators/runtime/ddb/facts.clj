@@ -7,6 +7,7 @@
             [propagators.compiler.operators.tms :as tms]
             [propagators.infra.cells.value :as value]
             [propagators.infra.datastructures.compound-object :as obj]
+            [propagators.infra.datastructures.event :as event]
             [propagators.infra.datastructures.tms.core :as support]
             [propagators.infra.network :as net]
             [propagators.runtime.ddb.relations :as relations]
@@ -72,10 +73,17 @@
           :values ordered}))
      targets)))
 
+(defn- reading [v]
+  ;; The event merge already checks agreement. An empty set projects to
+  ;; nothing and disagreeing readings project to a contradiction.
+  (if (and (net/network? v) (event/event-projection? v))
+    (event/event-value (first (event/projection-facts v)))
+    v))
+
 (defn- wire [n definitions [left right]]
   ;; A supported value can supersede an unsupported literal during merge.
   ;; The initial observation is part of the question and must remain fixed.
-  (let [a (base n left) b (base n right)]
+  (let [a (reading (base n left)) b (reading (base n right))]
     {:left (get definitions left left) :right (get definitions right right)
      :expected (cond (not (value/unusable? a)) a (not (value/unusable? b)) b)}))
 
@@ -121,12 +129,18 @@
   (let [cells (cond-> [left] right (conj right))
         rows (mapv #(situation/observe s %) cells)
         ready (filterv #(= :ready (:status %)) rows)
-        seen (mapv :value ready)]
-    {:pending? (< (count ready) (count rows))
-     :failed? (or (boolean (some #(= :contradiction (:status %)) rows))
-                  (< 1 (count (distinct (cond-> seen (some? expected) (conj expected))))))
-     :expected expected :observed seen
-     :evidence (into #{} (mapcat :evidence) rows)}))
+        seen (mapv (comp reading :value) ready)
+        conflict? (some #(= :contradiction (:status %)) rows)]
+    (cond-> {:pending? (< (count ready) (count rows))
+             :failed? (or conflict?
+                          (< 1 (count (distinct (cond-> seen (some? expected) (conj expected))))))
+             :expected expected :observed seen :rows rows}
+      conflict? (assoc :reason 'contradiction))))
+
+(defn- provenance [{v :value}]
+  (cond
+    (value/contradiction? v) (value/contradiction-provenance v)
+    (and (net/network? v) (event/event-projection? v)) (event/evidence v)))
 
 (defn inspect
   "Project a failed observation onto its supporting decisions. An opaque
@@ -134,16 +148,18 @@
   [s checks choices assignment]
   (let [rows (mapv #(observation s %) checks)
         failed (first (filter :failed? rows))
-        evidence (:evidence failed)
+        evidence (mapcat :evidence (:rows failed))
         sources (into #{} (map :support/source) evidence)
         premises (into #{} (map :support/premise) evidence)
         support (filter (fn [{:keys [target cell]}]
                           (or (sources cell) (premises [target (assignment cell)])))
                         choices)
-        literals (if (seq support) (select-keys assignment (map :cell support)) assignment)]
+        literals (if (seq support) (select-keys assignment (map :cell support)) assignment)
+        origins (into #{} (mapcat provenance) (:rows failed))]
     {:failed? (some? failed)
      :pending? (boolean (some :pending? rows))
-     :proof (assoc (select-keys failed [:expected :observed]) :literals literals)}))
+     :proof (cond-> (assoc (select-keys failed [:expected :observed :reason]) :literals literals)
+              (seq origins) (assoc :evidence origins))}))
 
 (defn match [proofs ports ref assignment]
   (or (some #(when (every? (fn [[k v]] (= v (get assignment k))) (:literals %)) %) (concat proofs (ports ref)))
