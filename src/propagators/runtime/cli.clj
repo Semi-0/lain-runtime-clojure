@@ -30,6 +30,7 @@
 (defn- result-text [result]
   (cond
     (value/nothing? result) "<pending>"
+    (value/contradiction? result) "<contradiction>"
     (keyword? result) (pr-str result)
     :else (binding [*print-length* 12 *print-level* 4]
             (semantic/display-cell-value result))))
@@ -56,7 +57,7 @@
                (str "  " (if (string? value) (pr-str value) (result-text value))
                     (metadata-text claim)))]
     (str/join "\n" (cons (str "Contradiction" (when cell (str " in " cell)))
-                         (sort (map line claims))))))
+                         (into (sorted-set) (map line) claims)))))
 
 (defn- writer [out]
   (fn [{:keys [value conflict] :as payload}]

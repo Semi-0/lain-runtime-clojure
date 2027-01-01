@@ -123,6 +123,22 @@
              (session-output ["run" (.getPath entry)] "")))
       (finally (.delete entry)))))
 
+(deftest feedback-shows-each-visible-conflict-once-with-its-evidence
+  (let [entry (File/createTempFile "lain-feedback" ".lain")]
+    (try
+      (spit entry "(load-lain \"lain:ttms\")
+                   (define x (ttms:init 0 1))
+                   (-> (+ x 0) x)
+                   (ttms:send x 2 1)
+                   (console:out x)")
+      (is (= {:out (str "Contradiction in x\n"
+                        "  0 [source: x, timestamp: 1]\n"
+                        "  1 [source: x, timestamp: 2]\n"
+                        "  <contradiction> [dependencies: x@1, x@2]\n")
+              :err ""}
+             (session-output ["run" (.getPath entry)] "")))
+      (finally (.delete entry)))))
+
 (deftest console-prints-contributing-sources-of-derived-events
   (let [out (StringWriter.)]
     ((#'cli/writer out) {:value 3
