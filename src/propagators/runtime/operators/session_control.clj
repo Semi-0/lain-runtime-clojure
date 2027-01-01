@@ -42,14 +42,17 @@
                       args)
     :activate (fn [network inputs [out] _]
                 (let [args (mapv #(input/payload network %) inputs)
-                      id [:session/control out]]
+                      id [:session/control out]
+                      inspect? (= command :undefined)
+                      request {:boundary/effect true
+                               :boundary/id id
+                               :boundary/port :session
+                               :boundary/kind :session/control
+                               :boundary/payload (cond-> {:command command :args args}
+                                                   inspect? (assoc :reply out))}]
                   (when-not (some value/unusable? args)
-                    [(boundary/outbox-message id {:boundary/effect true
-                                                  :boundary/id id
-                                                  :boundary/port :session
-                                                  :boundary/kind :session/control
-                                                  :boundary/payload {:command command :args args}})
-                     (message out queued)])))}))
+                    (cond-> [(boundary/outbox-message id request)]
+                      (not inspect?) (conj (message out queued))))))}))
 
 (def bindings
   (mapv (fn [[command arities]]

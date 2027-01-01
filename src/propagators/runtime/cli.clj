@@ -97,8 +97,7 @@
                   (throw (ex-info "Expected a nonnegative frame index" {:index index})))
                 (emit {:value {:terminal/graph (api/inspect session {:kind :trace-frame
                                                                   :name (label arg)
-                                                                  :index index})}}))
-      :undefined (api/inspect session {:kind :unresolved-operators}))))
+                                                                  :index index})}})))))
 
 (defn- report! [result]
   (when result (binding [*out* *err*] (prn result))))

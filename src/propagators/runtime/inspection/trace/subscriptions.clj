@@ -1,6 +1,7 @@
 (ns propagators.runtime.inspection.trace.subscriptions
   "External latest-result trace subscriptions."
-  (:require [propagators.runtime.boundary.effects :as effects]
+  (:require [propagators.runtime.inspection.sequence :as sequence-trace]
+            [propagators.runtime.boundary.effects :as effects]
             [propagators.runtime.inspection.trace.views :as views]
             [propagators.runtime.session.program :as program]
             [propagators.runtime.session.state :as state]
@@ -111,6 +112,7 @@
   (cond-> {:subscription subscription
            :epoch (runtime-epoch state)
            :graph (:graph state)}
+    (get-in subscription [:request :modifiers :sequence?]) (assoc :journal @(:sequence/log state))
     (get-in subscription [:request :trace/view]) (assoc :network (:program/net state))))
 
 (defn- needs-refresh?
@@ -119,7 +121,8 @@
         scheduled (long (or (:scheduled-epoch subscription) Long/MIN_VALUE))]
     (or (:pending? subscription)
         (and (< scheduled epoch)
-             (or (not (:retained? subscription))
+             (or (get-in subscription [:request :modifiers :sequence?])
+                 (not (:retained? subscription))
                  (nil? (:scheduled-epoch subscription)))))))
 
 (defn- mark-scheduled
@@ -137,12 +140,13 @@
      (mapv #(subscription-snapshot state %) pending)]))
 
 (defn- compute-result
-  [{:keys [subscription epoch graph network]}]
+  [{:keys [subscription epoch graph network journal]}]
   (let [request (:request subscription)]
     {:subscription subscription
      :epoch epoch
      :graph (if (:trace/view request)
-              (views/observe network graph request)
+              (cond-> (views/observe network graph request)
+                journal (sequence-trace/project journal))
               (semantic-trace/trace-graph graph request))}))
 
 (defn schedule-refreshes!

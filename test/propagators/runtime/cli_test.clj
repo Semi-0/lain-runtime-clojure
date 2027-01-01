@@ -221,9 +221,37 @@
 
 (deftest imports-use-the-same-compiler-in-files-and-in-the-repl
   (let [source (slurp "examples/choose.lain")
-        file (session-output ["run" "examples/choose.lain"] "(session:undefined)\n(session:quit)\n")
-        live (session-output [] (str source "\n(session:undefined)\n(session:quit)\n"))]
+        file (session-output ["run" "examples/choose.lain"] "(|> (session:undefined) console:out)\n(session:quit)\n")
+        live (session-output [] (str source "\n(|> (session:undefined) console:out)\n(session:quit)\n"))]
     (doseq [{:keys [out err]} [file live]]
-      (is (= ["[]"] (str/split-lines err)))
-      (is (every? (set (str/split-lines out)) ["15" "[[shift ten 1]]"])))
-    (is (= 2 (count (str/split-lines (:out file)))))))
+      (is (str/blank? err))
+      (is (every? (set (str/split-lines out)) ["15" "[[shift ten 1]]" "[]"])))
+    (is (= 3 (count (str/split-lines (:out file)))))))
+
+(deftest undefined-returns-a-composable-snapshot
+  (doseq [form ["(session:undefined)"
+                "(|> (session:undefined) console:out)"
+                "(define scan (session:undefined))\n(console:out scan)"]]
+    (is (= {:out "[]\n" :err ""} (session-output [] (str form "\n")))))
+  (let [{:keys [out err]} (session-output
+                           [] (str "(later 5)\n"
+                                   "(define before (session:undefined))\n"
+                                   "(define later (network [x] x))\n"
+                                   "(console:out before)\n"
+                                   "(|> (session:undefined) console:out)\n"))]
+    (is (str/blank? err))
+    (is (str/includes? out ":operator later, :status :waiting-for-operator"))
+    (is (str/ends-with? out "\n[]\n"))
+    (is (not (str/includes? out "/queued")))))
+
+(deftest sequence-is-an-opt-in-observer
+  (let [{:keys [out err]}
+        (session-output [] (str "(load-lain \"lain:sequence\")\n"
+                                "(define x 5)\n"
+                                "(define y (+ x 2))\n"
+                                "(console:out y)\n"
+                                "(|> (tracer:sequence y) (visualize:sequence) console:out)\n"))]
+    (is (str/blank? err))
+    (is (some #{"7"} (str/split-lines out)))
+    (is (str/includes? out "@sequence "))
+    (is (str/includes? out ":destination \"y\""))))

@@ -1,5 +1,7 @@
 (ns propagators.runtime.project
-  (:require [clojure.edn :as edn]
+  (:require [propagators.runtime.inspection.sequence :as sequence-trace]
+            [propagators.runtime.operators.trace :as trace-ops]
+            [clojure.edn :as edn]
             [clojure.java.io :as io]
             [propagators.compiler.lowering.one-time-network :as inspection]
             [propagators.runtime :as runtime]
@@ -101,11 +103,25 @@
               {:id :lain/reflection :bindings (inspection/trace-environment) :effects []})
      {})))
 
+(defn- install-sequence! [holder session]
+  (when-not (:sequence/log @session)
+    (runtime/install-session-extension!
+     session (extension/extension-bundle
+              {:id :lain/sequence
+               :bindings [['tracer:sequence
+                           (#'trace-ops/configured-observer 'tracer:sequence :high-level
+                            {:sequence? true} (ids/runtime-graph-id) (ids/boundary-outbox-id))]
+                          ['visualize:sequence sequence-trace/visualizer]]
+               :effects []}) {})
+    (swap! session assoc :sequence/log (reset! holder (sequence-trace/journal)))))
+
 (defn open-project [{:keys [file console-writer libraries]}]
   (let [entry (when file (.getCanonicalFile (io/file file)))
         root (if entry (.getParentFile entry) (.getCanonicalFile (io/file ".")))
+        holder (atom nil)
         session (runtime/new-session {:console-writer console-writer
-                                     :libraries (merge {"lain:world" world-language/prepare!
+                                     :libraries (merge {"lain:sequence" (partial install-sequence! holder)
+                                                 "lain:world" world-language/prepare!
                                                         "lain:reflection" install-reflection!
                                                         "lain:ttms" ttms/prepare!
                                                         "lain:ddb" ddb/prepare!} libraries)
@@ -117,10 +133,10 @@
                :effects []
                :boundary-handlers (into terminal-effects/handlers (concat time-effects/handlers control-effects/handlers))})
      {:outbox-id (ids/boundary-outbox-id)})
-    (swap! session assoc :terminal/root root)
+    (swap! session assoc :terminal/root root :sequence/holder holder)
     (loader/load-source! session (slurp (io/resource "propagators/runtime/terminal.lain")))
     (extend! session)
-    (when entry (loader/load-file! session entry))
+    (when entry (sequence-trace/observing holder #(loader/load-file! session entry)))
     (world-language/publish-when-requested! session)
     (check-entry! session)
     session))
@@ -134,7 +150,7 @@
 (defn submit-source! [session request]
   (locking session
     (let [before @session
-          result (runtime/extend-source! session request)]
+          result (sequence-trace/observing (:sequence/holder @session) #(runtime/extend-source! session request))]
       (when (seq (:blocks result))
         (runtime/refresh-trace-subscriptions! session)
         (start! session))

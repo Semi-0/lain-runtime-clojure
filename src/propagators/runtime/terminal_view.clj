@@ -20,11 +20,13 @@
         ids (sort-by pr-str (into (set (keys nodes)) cat edges))
         index (zipmap ids (map #(str "n" %) (range)))]
     {:nodes (mapv (fn [id]
-                    (let [label (str (get nodes id id))]
-                      {:id (index id)
-                       :label (if (contains? values id)
-                                (str label " = " (get values id))
-                                label)}))
+                    (let [label (str (get nodes id id))
+                          kind (get-in graph [:node-kinds id])]
+                      (cond-> {:id (index id)
+                               :label (if (contains? values id)
+                                        (str label " = " (get values id))
+                                        label)}
+                        kind (assoc :kind kind))))
                   ids)
      :edges (mapv (fn [[a b]] [(index a) (index b)]) edges)
      :options (or opts {})}))
