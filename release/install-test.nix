@@ -11,20 +11,36 @@ let
   '';
   smoke = pkgs.writeShellScript "lain-vm-smoke" ''
     set -euo pipefail
-    cp "$HOME/.local/share/lain/versions/${candidateVersion}/examples/hello.lain" "$HOME/hello.lain"
+    test "$(lain version)" = "$(lain --version)"
+    lain help > "$HOME/help"
+    lain --help | cmp - "$HOME/help"
+    lain -h | cmp - "$HOME/help"
+    grep -F 'lain run FILE' "$HOME/help"
+    grep -F '(session:help)' "$HOME/help"
+    examples="$HOME/.local/share/lain/versions/${candidateVersion}/examples"
+    grep -F 'lain:ddb' "$HOME/help"
+    timeout 900 lain run "$examples/choose.lain" < /dev/null > "$HOME/answer"
+    grep -Fx '15' "$HOME/answer"
+    grep -Fx '[[shift ten 1]]' "$HOME/answer"
+    cp "$examples/hello.lain" "$HOME/hello.lain"
     : > "$HOME/output"
     {
       for ((second = 0; second < 600; second++)); do
-        if grep -Fxq ' [source: clock-1, premises: clock-1-enabled]' "$HOME/output"; then
-          printf ':pause\n:export-topology topology.edn\n:resume\n:quit\n'
+        if grep -Fxq ' [source: clock-1, timestamp: 1, premises: clock-1-enabled]' "$HOME/output"; then
+          printf '%s\n' '(session:pause)' '(session:export-topology "topology.edn")' '(session:resume)' '(session:quit)'
           exit 0
         fi
         sleep 1
       done
-      printf ':quit\n'
+      printf '%s\n' '(session:quit)'
       exit 1
     } | lain run "$HOME/hello.lain" > "$HOME/output"
-    printf '%s\n' '(define answer 41)' '(+ answer 1)' ':quit' | timeout 600 lain > "$HOME/repl-output"
+    printf '%s\n' '(define answer 41)' '(+ answer 1)' '(define a 1)' '(define a 2)' \
+      '(console:out a)' '(contradiction? a)' '(session:quit)' \
+      | timeout 600 lain > "$HOME/repl-output" 2> "$HOME/repl-log"
+    cat "$HOME/repl-log" >&2
+    if grep -Fq 'Reflection warning' "$HOME/repl-log"; then exit 1; fi
+    printf '%s\n' '42' 'Contradiction in a' '  1' '  2' 'true' | diff -u - "$HOME/repl-output"
   '';
 in
 pkgs.testers.runNixOSTest {

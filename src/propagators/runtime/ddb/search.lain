@@ -1,0 +1,170 @@
+;; Each frame keeps the original situation. Its next alternative always
+;; starts from that immutable parent, even after a child contradicts a fact.
+(define ddb:enter
+  (network [s]
+    (let-cell [prefix choice frame]
+      (define prefix (data:get s 'assignment))
+
+      (define choice (data:get (data:get s 'choices) (data:count prefix)))
+
+      (define frame
+        (data:record 'parent (data:get s 'situation)
+                     'prefix prefix
+                     'cell (data:get choice 'cell)
+                     'remaining (data:get choice 'values)))
+
+      (data:put s 'stack (data:add (data:get s 'stack) frame)
+                  'next ddb:next))))
+
+(define ddb:next
+  (network [s]
+    (data:put s 'next (data:pick (data:empty? (data:get s 'stack))
+                                 ddb:finish ddb:propose))))
+
+;; Check learned facts at the choice input before constructing a new world.
+(define ddb:propose
+  (network [s]
+    (let-cell [stack frame ref options rest value assignment proof below attempt]
+      (define stack (data:get s 'stack))
+
+      (define frame (data:peek stack))
+
+      (define ref (data:get frame 'cell))
+
+      (define options (data:get frame 'remaining))
+
+      (define rest (data:rest options))
+
+      (define value (data:first options))
+
+      (define assignment (data:bind (data:get frame 'prefix) ref value))
+
+      (define proof
+        (fact:match (data:get s 'nogoods) (data:get s 'ports) ref assignment))
+
+      (define below (data:pop stack))
+
+      (define attempt
+        (data:pick (data:has? (data:get s 'known) assignment)
+                   ddb:answer
+                   (data:pick (= (data:get s 'tells) (data:get s 'limit))
+                              ddb:limit ddb:publish)))
+
+      (data:put s 'stack (data:pick (data:empty? rest) below
+                                    (data:add below (data:put frame 'remaining rest)))
+                  'assignment assignment
+                  'proof proof
+                  'situation (data:get frame 'parent)
+                  'proposal (world:tell ref value)
+                  'next (data:pick (= proof 'none) attempt ddb:prune)))))
+
+(define ddb:publish
+  (network [s]
+    (let-cell [child]
+      (define child (situation:child (data:get s 'situation) (data:get s 'proposal)))
+
+      (data:put s 'situation child
+                  'tells (+ 1 (data:get s 'tells))
+                  'next ddb:inspect))))
+
+(define ddb:inspect
+  (network [s]
+    (let-cell [assignment choices facts complete leaf]
+      (define assignment (data:get s 'assignment))
+
+      (define choices (data:get s 'choices))
+
+      (define facts
+        (fact:inspect (data:get s 'situation) (data:get s 'checks) choices assignment))
+
+      (define complete (= (data:count assignment) (data:count choices)))
+
+      (define leaf (data:pick (data:get facts 'pending?) ddb:wait ddb:answer))
+
+      (data:put s 'proof (data:get facts 'proof)
+                  'next (data:pick (data:get facts 'failed?) ddb:learn
+                                   (data:pick complete leaf ddb:descend))))))
+
+(define ddb:record
+  (network [s status]
+    (data:add (data:get s 'tree)
+              (data:record 'assignment (data:get s 'assignment)
+                           'status status
+                           'proof (data:get s 'proof)))))
+
+(define ddb:descend
+  (network [s]
+    (data:put s 'tree (ddb:record s 'visit) 'next ddb:enter)))
+
+(define ddb:learn
+  (network [s]
+    (data:put s 'tree (ddb:record s 'conflict)
+                'nogoods (data:add (data:get s 'nogoods) (data:get s 'proof))
+                'recoveries (+ 1 (data:get s 'recoveries))
+                'next ddb:next)))
+
+(define ddb:prune
+  (network [s]
+    (data:put s 'tree (ddb:record s 'pruned)
+                'pruned (+ 1 (data:get s 'pruned))
+                'next ddb:next)))
+
+(define ddb:wait
+  (network [s]
+    (data:put s 'tree (ddb:record s 'pending) 'pending true 'next ddb:next)))
+
+(define ddb:answer
+  (network [s]
+    (let-cell [row]
+      (define row (data:values (data:get s 'assignment) (data:get s 'outputs)))
+
+      (data:put s 'answers (data:add (data:get s 'answers) row)
+                  'tree (ddb:record s 'answer)
+                  'status 'satisfied
+                  'next (data:pick (data:get s 'all) ddb:next 'done)))))
+
+(define ddb:limit
+  (network [s]
+    (data:put s 'status 'branch-limit 'next 'done)))
+
+(define ddb:finish
+  (network [s]
+    (let-cell [empty miss result]
+      (define empty (data:empty? (data:get s 'answers)))
+
+      (define miss (data:pick (data:get s 'closed) 'unsatisfiable 'pending))
+
+      (define result (data:pick empty miss 'completed))
+
+      (data:put s 'status (data:pick (data:get s 'pending) 'pending result) 'next 'done))))
+
+(define ddb:tree
+  (network [report]
+    (|> report (slot 'tree) ddb:draw-decisions)))
+
+(define ddb:explain
+  (network [report]
+    (|> report (slot 'nogoods) ddb:describe-conflicts)))
+
+;; A row connects [cell value] tags. Work backwards from the observation.
+;; Only exclude a decision if none of its rows can reach a wanted tag.
+(define ddb:regress
+  (network [s]
+    (let-cell [layers rows wanted live missing remaining]
+      (define layers (data:get s 'layers))
+
+      (define rows (data:first layers))
+
+      (define wanted (data:get s 'wanted))
+
+      (define live (data:where-in rows 'to wanted))
+
+      (define missing
+        (data:exclude (data:column rows 'decision) (data:column live 'decision)))
+
+      (define remaining (data:rest layers))
+
+      (data:put s 'wanted (data:union wanted (data:flatten-column live 'inputs))
+                  'blocked (data:union (data:get s 'blocked) missing)
+                  'layers remaining
+                  'next (data:pick (data:empty? remaining) 'done ddb:regress)))))

@@ -20,7 +20,6 @@
             [propagators.compiler.model.env :as cenv]
             [propagators.compiler.main :as compiler]
             [propagators.infra.datastructures.compound-object :as obj]
-            [propagators.infra.datastructures.scope-source :as scope-source]
             [propagators.infra.ids :as ids]
             [propagators.infra.message :refer [message]]
             [propagators.infra.network :as net]
@@ -130,8 +129,7 @@
 (defn compiled-result-value
   [compiled network]
   (let [result-id (:cell compiled)
-        result (scope-source/unwrap
-                (net/network-cell-strongest network result-id))]
+        result (net/network-cell-strongest network result-id)]
     (cond
       (value/unusable? result) value/nothing
       (net/network? result) value/nothing
@@ -140,8 +138,7 @@
 (defn install-result-premise
   [compiled program-net context]
   (let [raw-id (:cell compiled)
-        raw-value (scope-source/unwrap
-                   (net/network-cell-strongest program-net raw-id))
+        raw-value (net/network-cell-strongest program-net raw-id)
         out-id (state/stable-node-id :compiler-2 :block-premise
                                      (:premise/id context) :result)
         contexts (conj (block-premise/binding-contexts program-net raw-id)
@@ -324,17 +321,24 @@
                 scope-key {}))
   ([runtime-state network base-env graph-id current-client-id scope-key
     {:keys [fixed-scope?]}]
-   (let [dynamic (dynamic-runtime-bindings runtime-state current-client-id)]
-     (when-not (ids/node-id? base-env)
-       (throw (ex-info "Runtime environment must be a live environment cell"
-                       {:environment base-env})))
-     (let [child-id (state/stable-node-id :compiler-2 :runtime-env scope-key)
-           bindings (into (vec (static-runtime-bindings runtime-state graph-id)) dynamic)
-           declared (cenv/declare-child network base-env child-id bindings)]
-       {:net (runner/completed-network
-              (runner/run-network (:props declared) (:net declared)))
-        :env child-id
-        :props (:props declared)}))))
+   (when-not (ids/node-id? base-env)
+     (throw (ex-info "Runtime environment must be a live environment cell"
+                     {:environment base-env})))
+   ;; Files and the terminal extend one live lexical namespace. An older
+   ;; closure must see a name introduced by a later form in the same session.
+   ;; TUI blocks still need their instance-specific bindings and epochs.
+   (let [shared? (and (not fixed-scope?) (empty? (:tuis runtime-state)))
+         child-id (state/stable-node-id :compiler-2 :runtime-env
+                                        (if shared? :session scope-key))]
+     (if (and shared? (contains? (net/net-env network) child-id))
+       {:net network :env base-env :props []}
+       (let [bindings (into (vec (static-runtime-bindings runtime-state graph-id))
+                            (dynamic-runtime-bindings runtime-state current-client-id))
+             declared (cenv/declare-child network base-env child-id bindings)]
+         {:net (runner/completed-network
+                (runner/run-network (:props declared) (:net declared)))
+          :env child-id
+          :props (:props declared)})))))
 
 (defn settle-application-props
   [program-net current-props]

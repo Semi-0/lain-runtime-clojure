@@ -16,10 +16,10 @@ Blocks are runtime cells. A block can contain source text, a normal value,
 blocks through `block-at`, so the UI is not outside the language runtime. It is
 part of the system being coordinated.
 
-Named definitions are also live cells. `(def a)` creates a free named cell that
-later blocks can constrain with relationships such as:
+Named definitions connect a name to an expression. Bind a lexical cell
+when later blocks need a shared port, then constrain it with a relationship:
 
-```clojure
+```lain
 (<-> (+ 1 2) a)
 ```
 
@@ -31,10 +31,9 @@ connected to other cells over time.
 
 Current implemented pieces:
 
-- `def` creates named free cells and can optionally sync a body into them.
-- `def-net` declares a named compiler-2 network closure for later use.
-- `def-cell` declares a named closure that takes input cells and returns an
-  output cell.
+- `define` binds a name to a value expression.
+- `network` declares a callable composition with cell parameters.
+- `let-cell` introduces local open cells.
 - `block-at` reads and writes linked-list TUI block cells from compiler-2 code.
 - `instance` resolves another connected TUI instance by client id.
 - `trace` returns semantic graph data as an ordinary runtime value.
@@ -54,25 +53,26 @@ own interactive surface without leaving the propagation model.
 
 ## Example
 
-One block can declare a free cell:
+One block can expose a lexical cell for later connections:
 
-```clojure
-(def a)
+```lain
+(define a
+  (let-cell [port]
+    port))
 ```
 
 Another block can request a live upstream trace:
 
-```clojure
-(def g)
-(trace a :upstream g)
+```lain
+(define g (trace:observe-live a 'upstream))
 ```
 
 Later blocks can add relationships:
 
-```clojure
-(def b)
+```lain
+(define b (+ 1 2))
+
 (<-> b a)
-(<-> (+ 1 2) b)
 ```
 
 The already-rendered trace graph for `a` can expand to show:
@@ -86,7 +86,7 @@ That makes the graph view a reactive value, not a one-shot debugger screenshot.
 Because each client instance is also bound in the compiler environment, the
 same mechanism can send values across TUI sessions:
 
-```clojure
+```lain
 (let-cell [msg]
   (<-> "hello from A" msg)
   (block-at (instance tui-b) 0 msg)

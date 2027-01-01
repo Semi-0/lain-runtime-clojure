@@ -1,22 +1,19 @@
 (ns propagators.runtime.operators.combinators
   (:require [propagators.compiler.compiler.basis :as basis]
+            [propagators.compiler.lowering.application :as application]
             [propagators.compiler.model.operator-value :as operator]
             [propagators.infra.cells.value :as value]
             [propagators.infra.datastructures.compound-object :as obj]
             [propagators.infra.datastructures.event :as event]
             [propagators.infra.datastructures.reducer-cell :as reducer]
-            [propagators.infra.datastructures.scope-source :as scope]
             [propagators.infra.gur :as gur]
             [propagators.infra.ids :as node-id]
             [propagators.infra.message :refer [message]]
             [propagators.infra.network :as net]
             [propagators.infra.network-builder :as nb]
             [propagators.infra.propagator :as prop]
-            [propagators.runtime.ids :as ids]))
-
-(defn- payload [network id]
-  (let [v (scope/unwrap (net/network-cell-strongest network id))]
-    (if (reducer/reduced-value? v) (reducer/reduced-result v) v)))
+            [propagators.runtime.ids :as ids]
+            [propagators.runtime.operators.input :as input]))
 
 (defn- connection-effect [source target]
   (gur/declare-prop
@@ -34,7 +31,7 @@
             next-todo (next todo)
             target (if next-todo (ids/stable-node-id :terminal/pipe output (count todo)) output)
             effects (conj effects (gur/declare-cell target)
-                          (gur/apply-closure-effect stage [context source] target))]
+                          (application/apply-closure-effect stage [context source] target))]
         (if next-todo (recur target next-todo effects) effects)))
     (if (= input output) []
         [(connection-effect input output) (connection-effect output input)])))
@@ -48,6 +45,20 @@
         (throw (ex-info "|> expects an input" {})))
       {:effects (chain-effects context input stages output)})}))
 
+(defn install-struct
+  "Bind the fields of a structure to ordinary live cells."
+  [network slots output]
+  (when-not (and (every? (comp symbol? first) slots)
+                 (= (count slots) (count (set (map first slots)))))
+    (throw (ex-info "struct requires distinct symbol keys such as 'temperature" {})))
+  (let [[network props]
+        (reduce (fn [[current props] [key endpoint]]
+                  (let [[id next] ((obj/p:slot key endpoint output) current)]
+                    [next (conj props id)]))
+                [(nb/seed-cell network output (obj/empty-accessor-network)) []]
+                slots)]
+    [network props output]))
+
 (def struct-operator
   (operator/operator-closure
    {:name 'struct
@@ -55,18 +66,10 @@
     (fn [network args output]
       (when (odd? (count args))
         (throw (ex-info "struct expects key/value pairs" {})))
-      (let [slots (mapv (fn [[key endpoint]] [(payload network key) endpoint])
-                        (partition 2 args))]
-        (when-not (and (every? (comp keyword? first) slots)
-                       (= (count slots) (count (set (map first slots)))))
-          (throw (ex-info "struct requires distinct keyword keys" {})))
-        (let [[network props]
-              (reduce (fn [[current props] [key endpoint]]
-                        (let [[id next] ((obj/p:slot key endpoint output) current)]
-                          [next (conj props id)]))
-                      [(nb/seed-cell network output (obj/empty-accessor-network)) []]
-                      slots)]
-          [network props output])))}))
+      (install-struct network
+                      (mapv (fn [[key endpoint]] [(input/payload network key) endpoint])
+                            (partition 2 args))
+                      output))}))
 
 (def compose-operator
   (operator/operator-closure
@@ -90,9 +93,11 @@
     (fn [_ network _ [key-id :as args] output]
       (when-not (= 1 (count args))
         (throw (ex-info "slot expects a key" {})))
-      (let [key (payload network key-id)]
-        (if (value/unusable? key)
-          {:messages []}
+      (let [key (input/payload network key-id)]
+        (cond
+          (value/unusable? key) {:messages []}
+          (not (symbol? key)) (throw (ex-info "slot requires a symbol key such as 'temperature" {}))
+          :else
           {:messages [(message output
                                (operator/operator-closure
                                 {:name 'slot
@@ -137,7 +142,7 @@
                 (let [stored (net/network-cell-content current output)
                       previous (if (reducer/reducer-cell? stored) (reducer/reducer-slots stored) {})
                       facts (event/latest-facts (net/network-cell-content current input))
-                      v (payload current input)
+                      v (input/payload current input)
                       fresh (if (seq facts)
                               (keep (fn [fact]
                                       (let [source [(event/input-id fact) (event/source fact)]
@@ -171,7 +176,7 @@
     (fn [_ network _ [capacity-id :as args] output]
       (when-not (= 1 (count args))
         (throw (ex-info "history expects a capacity" {})))
-      (let [capacity (payload network capacity-id)]
+      (let [capacity (input/payload network capacity-id)]
         (cond
           (value/unusable? capacity) {:messages []}
           (pos-int? capacity) {:messages [(message output (history-stage capacity))]}
@@ -189,8 +194,8 @@
         {:messages [(message gate (basis/switch-operator))]
          :effects [(gur/declare-cell test-id)
                    (gur/declare-cell gate)
-                   (gur/apply-closure-effect predicate [context input] test-id)
-                   (gur/apply-closure-effect gate [context input test-id] output)]}))}))
+                   (application/apply-closure-effect predicate [context input] test-id)
+                   (application/apply-closure-effect gate [context input test-id] output)]}))}))
 
 (def switch-operator
   (operator/operator-closure
@@ -202,7 +207,7 @@
         (let [gate (ids/stable-node-id :switch output :builtin)]
           {:messages [(message gate (basis/switch-operator))]
            :effects [(gur/declare-cell gate)
-                     (gur/apply-closure-effect gate (into [context] args) output)]})))}))
+                     (application/apply-closure-effect gate (into [context] args) output)]})))}))
 
 (def bindings
   [['|> pipe] ['compose compose-operator] ['struct struct-operator]

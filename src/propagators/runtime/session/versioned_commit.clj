@@ -2,7 +2,6 @@
   "Atomic append-only block-version commits for premise-aware TUI clients."
   (:require [clojure.string :as str]
             [propagators.runtime.session.block-model :as block-model]
-            [propagators.runtime.session.block-compiler :as block-compiler]
             [propagators.runtime.boundary.effects :as effects]
             [propagators.runtime.session.input :as input]
             [propagators.runtime.session.program :as program]
@@ -144,6 +143,21 @@
     (program/refresh-semantic-graph runtime-state)
     runtime-state))
 
+(defn- settle-current-props
+  "The compiler already ran current topology to equilibrium; do not replay it."
+  [network _prop-ids]
+  network)
+
+(defn- deferred-semantic-graph
+  "Ordinary versioned commits retain topology receipts and project on trace."
+  [_compiled _network]
+  {:nodes {}
+   :node-aliases {}
+   :values {}
+   :node-ui {}
+   :expansions {}
+   :edges []})
+
 (defn- compile-version
   [runtime-state block context source]
   (let [runtime-state (if (or (program/trace-form? source)
@@ -156,19 +170,19 @@
                           (input/apply-program-updates
                            [{:cell-id (:premise/state-cell context)
                              :update (premise/active-update context)}]
-                           block-compiler/settle-current-props))
+                           settle-current-props))
         compiled (program/compile-program-form
                   runtime-state
                   (assoc block :epoch (:premise/epoch context))
                   (:premise/epoch context)
                   source
-                  {:compiler block-compiler/default-compiler
+                  ;; Only versioned blocks use Meander's dependency rewrite.
+                  {:compiler (requiring-resolve 'propagators.runtime.session.block-compiler/default-compiler)
                    :fixed-scope? true
                    :premise-context context
                    :block/premise-context context
-                   :application-settler block-compiler/settle-current-props
-                   :semantic-graph-projector
-                   block-compiler/deferred-semantic-graph
+                   :application-settler settle-current-props
+                   :semantic-graph-projector deferred-semantic-graph
                    :reuse-existing-bindings? false})
         result-key [(:client-id block) (:index block)]
         error (get-in compiled [:program/results result-key :error])]
@@ -262,7 +276,7 @@
                                          (:block-id block) version)
             compiled (input/apply-program-updates
                       compiled (:updates lifecycle)
-                      block-compiler/settle-current-props)
+                      settle-current-props)
             compilation (:compiled compiled)
             record (history/commit-record
                     {:commit-id (:commit-id request)
@@ -310,7 +324,7 @@
         consumed (retraction/consume-probes runtime-state probes)]
     (try
       (input/apply-program-updates consumed updates
-                                   block-compiler/settle-current-props)
+                                   settle-current-props)
       (catch Throwable t
         (state/append-runtime-error
          consumed

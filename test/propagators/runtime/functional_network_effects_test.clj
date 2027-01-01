@@ -14,7 +14,7 @@
 (deftest display-target-observes-a-late-application-result
   (let [session (runtime/new-session)]
     (runtime/register-tui! session {:client-id "display"})
-    (doseq [source ["(define x)" "(-> (+ x 1) y)" "(-> y (be:block 4))"]]
+    (doseq [source ["(define x (let-cell [port] port))" "(-> (+ x 1) y)" "(-> y (be:block 4))"]]
       (runtime/append-tui-block! session {:client-id "display" :text source}))
     (let [input (env/resolve-binding-id (:program/net @session) (:program/env @session) 'x)]
       (runtime/commit-runtime-input! session
@@ -54,7 +54,7 @@
 (def visitor
   "(define visit
      (network (xs)
-       (let [empty? (= xs :compiler-2/list-empty)]
+       (let [empty? (= xs (list))]
          (when (switch true (not empty?))
            (emit (car xs))
            (visit (cdr xs)))

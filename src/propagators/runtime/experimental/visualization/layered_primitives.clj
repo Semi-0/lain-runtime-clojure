@@ -5,7 +5,6 @@
             [propagators.compiler.model.operator-value :as operator]
             [propagators.runtime.session.extension :as extension]
             [propagators.infra.datastructures.dependency :as dependency]
-            [propagators.infra.datastructures.scope-source :as scope]
             [propagators.infra.datastructures.tms.core :as tms]
             [propagators.infra.ids :as ids]
             [propagators.infra.layered :as layered]
@@ -19,14 +18,13 @@
 (defn- input-value
   "Expose the arithmetic base and dependency layer, without source write-back."
   [v]
-  (let [unwrapped (tms/distributed-base-value (scope/unwrap v))]
+  (let [unwrapped (tms/distributed-base-value v)]
     (cond
       (value/unusable? unwrapped) unwrapped
       :else
       (dependency/dependency-value
        (dependency/unwrap unwrapped)
-       (set/union (dependency/sources unwrapped)
-                  (if (scope/scope-value? v) (scope/dependencies v) #{}))))))
+       (dependency/sources unwrapped)))))
 
 (def sources-closure
   {:net net/empty-net

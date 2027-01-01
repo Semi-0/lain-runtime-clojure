@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 set -eu
 root=$(dirname "$(readlink -f "$0")")
+if [[ $# == 1 ]]; then
+    case $1 in
+        help|-h|--help) exec cat "$root"/lib/*/propagators/runtime/cli-help.txt ;;
+    esac
+fi
 if [[ ${1:-} == update ]]; then
     [[ $# == 2 ]] || { echo 'Usage: lain update VERSION' >&2; exit 2; }
     exec bash "$root/install.sh" "$2"
 fi
 version=$(cat "$root/VERSION")
-if [[ ${1:-} == --version && $# == 1 ]]; then
+if [[ ( ${1:-} == --version || ${1:-} == version ) && $# == 1 ]]; then
     printf '%s\n' "$version"
     exit 0
 fi

@@ -154,9 +154,9 @@
 
 (deftest explicit-trace-refreshes-deferred-versioned-semantic-graph
   (let [session (runtime/new-session)
-        sources ["(define a) (define g)"
+        sources ["(define a (let-cell [port] port)) (define g (let-cell [port] port))"
                  "(<-> (- 3 1) a)"
-                 "(trace a :upstream g)"]]
+                 "(trace a 'upstream g)"]]
     (runtime/register-tui! session {:client-id "A" :mode :versioned-premise})
     (doseq [[index source] (map-indexed vector sources)]
       (runtime/commit-version!
@@ -406,7 +406,7 @@
     (runtime/commit-version!
      session
      (block-request c0 0 nil
-                    "(define op (premise-closure (network [x] x) :p 0))"))
+                    "(define op (premise-closure (network [x] x) 'p 0))"))
     (let [first-candidate (-> @session
                               (block-model/block-by-index "A" 0)
                               :version-history first :definitions first)]
@@ -414,7 +414,7 @@
       (runtime/commit-version!
        session
        (block-request "00000000-0000-0000-0000-000000000004" 0 0
-                      "(define op (premise-closure (network [x] x) :q 1))"))
+                      "(define op (premise-closure (network [x] x) 'q 1))"))
       (let [network (:program/net @session)
             old-state (net/network-cell-content
                        network

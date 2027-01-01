@@ -22,7 +22,6 @@
             [propagators.infra.datastructures.dependency :as dependency]
             [propagators.infra.datastructures.event :as event]
             [propagators.infra.datastructures.reducer-cell :as reducer]
-            [propagators.infra.datastructures.scope-source :as scope-source]
             [propagators.infra.datastructures.tms :as tms]
             [propagators.infra.ids :as ids]
             [propagators.infra.gur :as gur]
@@ -67,10 +66,6 @@
   (protocol/prefer-direct-standard-protocols net/empty-net))
 
 (defn- behavior-tms-protocol-net
-  []
-  (protocol/prefer-direct-standard-protocols net/empty-net))
-
-(defn- scope-source-protocol-net
   []
   (protocol/prefer-direct-standard-protocols net/empty-net))
 
@@ -186,35 +181,25 @@
 (defn- behavior-records
   [v]
   (mapv behavior-record-map
-        (behavior/history-records (scope-source/unwrap v))))
+        (behavior/history-records v)))
 
 (defn- behavior-current-value
   [n id]
-  (let [v (scope-source/unwrap (strongest n id))]
+  (let [v (strongest n id)]
     (if (value/unusable? v)
       v
       (behavior/base-value v))))
 
 (defn- distributed-current-value
   [n id]
-  (let [v (scope-source/unwrap (strongest n id))]
+  (let [v (strongest n id)]
     (if (value/unusable? v)
       v
       (tms/distributed-base-value v))))
 
-(defn- addressed-cell-id
-  [n id]
-  (let [candidate (strongest n id)
-        address (when (scope-source/scope-value? candidate)
-                  (scope-source/binding-address candidate))]
-    (if (and (ids/node-id? address)
-             (contains? (net/net-env n) address))
-      address
-      id)))
-
 (defn- distributed-slot-keys
   [n id]
-  (-> (net/network-cell-content n (addressed-cell-id n id))
+  (-> (net/network-cell-content n id)
       tms/distributed-slots
       keys
       set))
@@ -233,16 +218,6 @@
     (if (value/unusable? v)
       v
       (behavior-records (tms/distributed-base-value v)))))
-
-(defn- scoped-base
-  [v]
-  (scope-source/base-value v))
-
-(defn- scoped-candidate-count
-  [content]
-  (if (scope-source/scope-content? content)
-    (count (scope-source/content-candidates content))
-    0))
 
 (defn- install-empty-cells
   [n ids]
@@ -670,16 +645,16 @@
 (deftest compiler-2-main-compiles-with-default-behavior-tms-env
   (let [compiled (main/compile-source-with-behavior-tms
                   "(let-cell [out]
-                     (premise-input :yes :from-main-entry 0 out)
+                     (premise-input 'yes 'from-main-entry 0 out)
                      out)")
         n (run-compiled compiled)]
-    (is (= :yes (distributed-current-value n (:cell compiled))))
+    (is (= 'yes (distributed-current-value n (:cell compiled))))
     (is (contains? (distributed-slot-keys n (:cell compiled))
                    (tms/premise-slot-key :from-main-entry 0)))))
 
 (deftest compiler-2-known-tms-operator-declares-primitive-topology
   (let [compiled (main/compile-source-with-behavior-tms
-                  "(let-cell [out] (define premise :static/premise) (define epoch 0) (premise-retract premise epoch out) out)")
+                  "(let-cell [out] (define premise 'static/premise) (define epoch 0) (premise-retract premise epoch out) out)")
         applications (compiler-app/application-topologies (:net compiled))
         n (run-compiled compiled)]
     (is (= 1 (count applications)))
@@ -721,7 +696,7 @@
 
 #_(deftest compiler-2-behavior-cell-can-use-slot-based-merge-closure
   (let [compiled (main/compile-source-with-behavior-tms
-                  "(let-cell [events retained out] (define retain-latest-slot (network [acc next out] (-> (let-cell [events* slot value next-events full] (behavior-state-events acc events*) (p:slot :slot slot next) (p:slot :value value next) (behavior-assoc-event events* slot value next-events) (behavior-state-from-events next-events full) (behavior-retain-last full 1 out)) out) (list out))) (behavior-event 6 2 events) (behavior-event 8 3 events) (behavior-cell events (behavior-empty-state) retain-latest-slot retained) (<-> (be:+ retained retained) out) out)"
+                  "(let-cell [events retained out] (define retain-latest-slot (network [acc next out] (-> (let-cell [events* slot value next-events full] (behavior-state-events acc events*) (behavior-update-tick next slot) (behavior-update-value next value) (behavior-assoc-event events* slot value next-events) (behavior-state-from-events next-events full) (behavior-retain-last full 1 out)) out) (list out))) (behavior-event 6 2 events) (behavior-event 8 3 events) (behavior-cell events (behavior-empty-state) retain-latest-slot retained) (<-> (be:+ retained retained) out) out)"
                   {:net (behavior-tms-protocol-net)})
         n (run-compiled compiled)]
     (is (= 6 (behavior-current-value n (:cell compiled))))
@@ -934,18 +909,18 @@
 
 (deftest compile-2-exposes-generic-slot
   (let [compiled (compile-source "(let-cell [obj]
-                                    (p:slot :x 7 obj)
-                                    (+ (p:slot :x obj) 1))")
+                                    (p:slot 'x 7 obj)
+                                    (+ (p:slot 'x obj) 1))")
         n (run-compiled compiled)]
     (is (= 8 (strongest n (:cell compiled))))))
 
 (deftest compile-2-exposes-generic-slot-in-network-closure
-  (let [compiled (compile-source "(let-cell [obj out] (define read-x (network [coll out] (-> (p:slot :x coll) out) (list out))) (p:slot :x 6 obj) (read-x obj out) (+ out 1))")
+  (let [compiled (compile-source "(let-cell [obj out] (define read-x (network [coll out] (-> (p:slot 'x coll) out) (list out))) (p:slot 'x 6 obj) (read-x obj out) (+ out 1))")
         n (run-compiled compiled)]
     (is (= 7 (strongest n (:cell compiled))))))
 
 (deftest compile-2-exposes-generic-slot-write-in-network-closure
-  (let [compiled (compile-source "(let-cell [obj] (define make-x (network [v out] (-> (p:slot :x v out) out) (list out))) (make-x 6 obj) (+ (p:slot :x obj) 1))")
+  (let [compiled (compile-source "(let-cell [obj] (define make-x (network [v out] (-> (p:slot 'x v out) out) (list out))) (make-x 6 obj) (+ (p:slot 'x obj) 1))")
         n (run-compiled compiled)]
     (is (= 7 (strongest n (:cell compiled))))))
 
@@ -1323,15 +1298,13 @@
 
 (deftest compile-2-parser-supports-definition-receipts
   (let [defined (parse "(define answer (+ 1 2))")
-        waiting (parse "(define signal)")
         literal-nil (parse "(define signal nil)")]
     (is (= :def (ast/type defined)))
     (is (= 'answer (ast/name defined)))
     (is (= :apply (ast/type (ast/body defined))))
-    (is (nil? (ast/body waiting)))
     (is (= :literal (ast/type (ast/body literal-nil))))
     (is (nil? (ast/value (ast/body literal-nil)))))
-  (doseq [source ["(def x 1)" "(def-cell x)" "(def-cells x y)"]]
+  (doseq [source ["(define signal)" "(def x 1)" "(def-cell x)" "(def-cells x y)"]]
     (is (thrown? clojure.lang.ExceptionInfo (parse source))))
   (is (thrown? clojure.lang.ExceptionInfo (parse "(define inc [x] (+ x 1))"))))
 
@@ -1471,8 +1444,8 @@
 (deftest compile-2-presence-when-delays-body-topology
   (testing "when compiles the condition immediately and installs body topology only after a usable value"
     (let [expr (ast/sequence*
-                (parse "(define trigger)")
-                (parse "(define out)")
+                (parse "(define trigger (let-cell [port] port))")
+                (parse "(define out (let-cell [port] port))")
                 (parse "(when trigger (-> 1 out))")
                 (parse "out"))
           compiled (compile-expr expr)
@@ -1563,32 +1536,17 @@
       (is (= 5 (strongest (run-compiled anonymous) (:cell anonymous))))
       (is (= 6 (strongest (run-compiled named) (:cell named)))))))
 
-(deftest compile-2-supports-def-and-def-cell
-  (testing "def creates named cells, def-cell declares free cells, and def-cell names cell-producing expressions"
-    (let [named-value (compile-source "(define answer (+ 1 2))")
-          named-value-net (run-compiled named-value)
-          answer-id (compiled-binding-id named-value 'answer)
-          free-def (compile-source "(define signal)")
-          signal-id (compiled-binding-id free-def 'signal)
-          free-def-cell (compile-source "(define signal)")
-          free-def-cell-id (compiled-binding-id free-def-cell 'signal)
-          free-def-cells (compile-expr (ast/sequence* (parse "(define a)") (parse "(define b)")))
-          a-id (compiled-binding-id free-def-cells 'a)
-          b-id (compiled-binding-id free-def-cells 'b)
-          expr-cell (compile-source "(let-cell [out] (define inc (network [x] (+ x 1))) (<-> (inc 4) out) out)")
-          named-cell (compile-source "(let-cell [out] (define inc (network [x] (+ x 1))) (<-> (inc 4) out) out)")
-          expr-cell-net (run-compiled expr-cell)
-          named-cell-net (run-compiled named-cell)]
-      (is (= answer-id (:binding/target (strongest named-value-net (:cell named-value)))))
-      (is (= 3 (strongest named-value-net answer-id)))
-      (is (= signal-id (:binding/target (strongest (:net free-def) (:cell free-def)))))
-      (is (= value/nothing (strongest (:net free-def) signal-id)))
-      (is (= free-def-cell-id (:binding/target (strongest (:net free-def-cell) (:cell free-def-cell)))))
-      (is (= value/nothing (strongest (:net free-def-cell) free-def-cell-id)))
-      (is (some? a-id))
-      (is (some? b-id))
-      (is (= 5 (strongest expr-cell-net (:cell expr-cell))))
-      (is (= 5 (strongest named-cell-net (:cell named-cell)))))))
+(deftest compile-2-definition-receipts-target-named-cells
+  (let [value-definition (compile-source "(define answer (+ 1 2))")
+        value-network (run-compiled value-definition)
+        answer-id (compiled-binding-id value-definition 'answer)
+        open-definition (compile-source "(define signal (let-cell [port] port))")
+        open-network (run-compiled open-definition)
+        signal-id (compiled-binding-id open-definition 'signal)]
+    (is (= answer-id (:binding/target (strongest value-network (:cell value-definition)))))
+    (is (= 3 (strongest value-network answer-id)))
+    (is (= signal-id (:binding/target (strongest open-network (:cell open-definition)))))
+    (is (value/nothing? (strongest open-network signal-id)))))
 
 (deftest compile-2-supports-let-conditionals-predicates-and-constraints
   (testing "let binds expression results through ordinary cells"
@@ -1883,7 +1841,7 @@
       (is (= 9 (strongest result-net (:cell compiled)))))))
 
 (deftest compile-2-switch-preserves-distributed-tms-through-forward-sync
-  (let [compiled (compile-source "(let-cell [a gated out] (define value 2) (define premise :switch/source) (define epoch 0) (premise-input value premise epoch a) (switch a true gated) (-> gated out) out)"
+  (let [compiled (compile-source "(let-cell [a gated out] (define value 2) (define premise 'switch/source) (define epoch 0) (premise-input value premise epoch a) (switch a true gated) (-> gated out) out)"
                                  (selected-default-env
                                   'premise-input
                                   'switch
@@ -1979,7 +1937,7 @@
 
 (deftest compile-2-definition-refines-unresolved-operator-cell
   (testing "a later definition refines the waiting operator and activates the retained application"
-    (let [a-def (compile-source "(define a)")
+    (let [a-def (compile-source "(define a (let-cell [port] port))")
           early (compile-source "(inc 1 a)"
                                 (:env a-def)
                                 {:net (:net a-def)})
@@ -2263,16 +2221,16 @@
                       'tms-insert
                       (tms-insert-fact-operator)
                       0)
-        compiled (compile-source "(let-cell [] (define value :yes) (define premise :from-pair) (define tms) (define pair (cons value premise)) (tms-insert tms (car pair) (cdr pair)) tms)"
+        compiled (compile-source "(let-cell [tms] (define value 'yes) (define premise 'from-pair) (define pair (cons value premise)) (tms-insert tms (car pair) (cdr pair)) tms)"
                                  env)
         n0 (run-compiled compiled)
-        result-id (addressed-cell-id n0 (:cell compiled))
+        result-id (:cell compiled)
         view (reducer/reduced-result (strongest n0 result-id))]
-    (is (= #{:from-pair} (tms/active-premises view)))
-    (is (= :yes (tms/proposition-value view :answer)))
-    (is (= #{(tms/claim-slot-key [:insert :from-pair])
-             (tms/premise-slot-key :from-pair 0)
-             (tms/latest-premise-slot-key :from-pair)}
+    (is (= #{'from-pair} (tms/active-premises view)))
+    (is (= 'yes (tms/proposition-value view :answer)))
+    (is (= #{(tms/claim-slot-key [:insert 'from-pair])
+             (tms/premise-slot-key 'from-pair 0)
+             (tms/latest-premise-slot-key 'from-pair)}
            (set (keys (reducer/reducer-slots
                        (net/network-cell-content n0 result-id))))))))
 
@@ -2288,7 +2246,7 @@
                                (tms-premise-epoch-operator false)
                                0))
         setup (compile-source
-                    "(let-cell [] (define p-one :definition/plus-one) (define p-ten :definition/plus-ten) (define one-believe 0) (define ten-believe 0) (define tms) (premise-out tms 6 p-one) (premise-out tms 15 p-ten) (believe-premise p-one one-believe tms) (believe-premise p-ten ten-believe tms) tms)"
+                    "(let-cell [tms] (define p-one 'definition/plus-one) (define p-ten 'definition/plus-ten) (define one-believe 0) (define ten-believe 0) (premise-out tms 6 p-one) (premise-out tms 15 p-ten) (believe-premise p-one one-believe tms) (believe-premise p-ten ten-believe tms) tms)"
                     base-env
                     {:net net/empty-net})
         n0 (run-compiled setup)
@@ -2296,12 +2254,12 @@
         tms-id (env/resolve-binding-id n0 env0 'tms)
         view0 (reducer/reduced-result (strongest n0 tms-id))]
     (is (= value/contradiction (tms/proposition-value view0 :answer)))
-    (is (= #{(tms/claim-slot-key [:insert :definition/plus-one])
-             (tms/claim-slot-key [:insert :definition/plus-ten])
-             (tms/premise-slot-key :definition/plus-one 0)
-             (tms/premise-slot-key :definition/plus-ten 0)
-             (tms/latest-premise-slot-key :definition/plus-one)
-             (tms/latest-premise-slot-key :definition/plus-ten)}
+    (is (= #{(tms/claim-slot-key [:insert 'definition/plus-one])
+             (tms/claim-slot-key [:insert 'definition/plus-ten])
+             (tms/premise-slot-key 'definition/plus-one 0)
+             (tms/premise-slot-key 'definition/plus-ten 0)
+             (tms/latest-premise-slot-key 'definition/plus-one)
+             (tms/latest-premise-slot-key 'definition/plus-ten)}
            (set (keys (reducer/reducer-slots
                        (net/network-cell-content n0 tms-id))))))))
 
@@ -2520,14 +2478,14 @@
                      (with-binding 'claim-left
                                (tms-claim-operator :left
                                                    :shared
-                                                   [(tms/support :premise/left
+                                                   [(tms/support 'premise/left
                                                                  :claim
                                                                  :left)])
                                0)
                      (with-binding 'claim-right
                                (tms-claim-operator :right
                                                    :shared
-                                                   [(tms/support :premise/right
+                                                   [(tms/support 'premise/right
                                                                  :claim
                                                                  :right)])
                                0))
@@ -2535,7 +2493,7 @@
                        (let [compiled (compile-source source env {:net network})]
                          [compiled (run-compiled compiled)]))
         [setup n0] (compile-step
-                    "(let-cell [] (define p-left :premise/left) (define p-right :premise/right) (define tms) (believe-premise p-left 0 tms) (believe-premise p-right 0 tms) (claim-left 28 tms) (claim-right 36 tms) tms)"
+                    "(let-cell [tms] (define p-left 'premise/left) (define p-right 'premise/right) (believe-premise p-left 0 tms) (believe-premise p-right 0 tms) (claim-left 28 tms) (claim-right 36 tms) tms)"
                     base-env
                     net/empty-net)
         env0 (compiled-result-env setup)
@@ -2552,14 +2510,14 @@
     (is (= 36 (tms/proposition-value view1 :shared)))
     (is (contains? (set (keys (reducer/reducer-slots
                                (net/network-cell-content n1 tms-id))))
-                   (tms/premise-slot-key :premise/left 1)))))
+                   (tms/premise-slot-key 'premise/left 1)))))
 
 (deftest compiler-2-distributed-tms-premises-flow-through-chain
   (let [compile-step (fn [source env network]
                        (let [compiled (compile-source source env {:net network})]
                          [compiled (run-compiled compiled)]))
         [setup n0] (compile-step
-                    "(let-cell [a f] (define pa :premise/a) (define pa0 0) (premise-input 8 pa pa0 a) (-> a f) f)"
+                    "(let-cell [a f] (define pa 'premise/a) (define pa0 0) (premise-input 8 pa pa0 a) (-> a f) f)"
                     (selected-default-env
                      'premise-input 'premise-retract '->)
                     (tms-distributed-protocol-net))
@@ -2584,7 +2542,7 @@
 (deftest compiler-2-distributed-tms-wraps-network-declaration-closure
   (let [setup
         (compile-source
-         "(let-cell [a out] (define value 8) (define premise :premise/a) (define epoch 0) (premise-input value premise epoch a) (define identity (network [a] a)) (define tms-identity (tms-closure identity)) (-> (tms-identity a) out) out)"
+         "(let-cell [a out] (define value 8) (define premise 'premise/a) (define epoch 0) (premise-input value premise epoch a) (define identity (network [a] a)) (define tms-identity (tms-closure identity)) (-> (tms-identity a) out) out)"
          (h/default-bindings)
          (tms-distributed-protocol-net))
         n0 (run-compiled setup)
@@ -2597,9 +2555,9 @@
 (deftest compiler-2-shadowed-premise-closures-preserve-both-claims
   (let [compiled (compile-source
                   "(let-cell [out] (define identity (network (x) x))
-                     (define op (premise-closure (network (f x) (f x)) :definition/plus-one 0))
+                     (define op (premise-closure (network (f x) (f x)) 'definition/plus-one 0))
                      (-> (op identity 6) out)
-                     (let [op (premise-closure (network (f x) (f x)) :definition/plus-ten 0)]
+                     (let [op (premise-closure (network (f x) (f x)) 'definition/plus-ten 0)]
                        (-> (op identity 15) out)) out)"
                   (h/default-bindings) (tms-distributed-protocol-net))
         network (run-compiled compiled)
@@ -2610,9 +2568,9 @@
 
 (deftest compiler-2-distributed-premise-closure-marks-network-output
   (let [compiled (compile-source
-                  "(let-cell [x out] (premise-input 5 :premise/input 0 x)
+                  "(let-cell [x out] (premise-input 5 'premise/input 0 x)
                      (define inc (network (x) (+ x 1)))
-                     (define apply-inc (premise-closure (network (f x) (f x)) :premise/definition 0))
+                     (define apply-inc (premise-closure (network (f x) (f x)) 'premise/definition 0))
                      (-> (apply-inc inc x) out) out)"
                   (h/default-bindings) (tms-distributed-protocol-net))
         network (run-compiled compiled)
@@ -2633,7 +2591,7 @@
                        (let [compiled (compile-source source env {:net network})]
                          [compiled (run-compiled compiled)]))
         [setup n0] (compile-step
-                    "(let-cell [a b out] (define p-left :premise/left) (define p-right :premise/right) (define p-left0 0) (define p-right0 0) (premise-content-input left-source p-left p-left0 a) (premise-content-input right-source p-right p-right0 b) (<-> (be:+ a b) out) out)"
+                    "(let-cell [a b out] (define p-left 'premise/left) (define p-right 'premise/right) (define p-left0 0) (define p-right0 0) (premise-content-input left-source p-left p-left0 a) (premise-content-input right-source p-right p-right0 b) (<-> (be:+ a b) out) out)"
                     env
                     n2)
         env0 (compiled-result-env setup)
@@ -2693,8 +2651,8 @@
         settled (nb/run-propagators
                  with-value
                  (nb/neighbor-propagator-ids with-value bound-id))]
-    (is (ids/node-id? (:scope/source-id frame)))
-    (is (ids/node-id? (:scope/chain-id frame)))
+    (is (ids/node-id? (:source frame)))
+    (is (= #{'x} (:locals (net/network-cell-content waiting (:source frame)))))
     (is (ids/node-id? bound-id))
     (is (= bound-id (:cell compiled)))
     (is (= bound-id
@@ -2715,8 +2673,8 @@
                         (map prop/prop-name)
                         set)]
     (is (= 1 (count (get-in frame [:bindings '+]))))
-    (is (ids/node-id? (:scope/source-id frame)))
-    (is (ids/node-id? (:scope/chain-id frame)))
+    (is (ids/node-id? (:source frame)))
+    (is (contains? (:locals (net/network-cell-content (:net compiled) (:source frame))) '+))
     (is (not (contains? prop-names
                         [:compiler-2/lexical-projection :grouped])))
     (is (= 3 (strongest (run-compiled compiled) (:cell compiled))))))
@@ -2730,7 +2688,7 @@
                               'x
                               (env/cell-binding bound-id)
                               0)
-        base (-> (scope-source-protocol-net)
+        base (-> (protocol/prefer-direct-standard-protocols net/empty-net)
                  (install-empty-cells [bound-id env-id binding-answer-id
                                        value-answer-id])
                  (nb/seed-cell bound-id 12))
@@ -2748,8 +2706,7 @@
     (is (= (env/cell-binding bound-id)
            (strongest settled binding-answer-id)))
     (is (= 12 (strongest settled value-answer-id)))
-    (is (not (scope-source/scope-value?
-              (strongest settled value-answer-id))))))
+    (is (= 12 (net/network-cell-content settled value-answer-id)))))
 
 #_(deftest execute-sub-env-reuses-behavior-arithmetic-point-non-continuation
   (let [left (behavior-view [(hist/point-record 6 2)] #{[:a 6]})

@@ -1,11 +1,57 @@
 # World snapshots and situations
 
-The experimental Clojure API in `propagators.runtime.api` can explore settled
-programs in independent branches. It runs on the split compiler and runtime
-and uses their native distributed truth maintenance. This first port exposes
-Clojure functions. Lain source still uses the existing language forms.
+The experimental World API explores settled programs in independent branches.
+It uses the split runtime and its native distributed truth maintenance. The
+Lain library follows the World and situation-calculus entry points from
+Heuristic's World Search experiment.
 
-## Capture, branch, and observe
+## Use the Lain library
+
+Start a file with `(load-lain "lain:world")`. Run the examples
+from the runtime repository or the installed preview's version directory.
+
+```bash
+lain run examples/worlds/branch.lain
+lain run examples/worlds/rewrite.lain
+```
+
+The first example prints `[11 8 11 :pending 2]`. Two candidate deltas produce
+11 and 8 in separate children of an accepted situation. Its replay reproduces
+11, the original delta stays pending, and the first history has two actions.
+The second prints `[11 8 10]` for an initial definition, a rewritten candidate,
+and the unchanged root baseline.
+
+The host installs the library before compiling the entry file and publishes a
+single snapshot after the declarations settle. Until then `world:current` is
+pending. Later REPL forms can use that snapshot. Restart the session to sample
+the program again. The opt-in library gives `observe` its situation-calculus
+meaning. Use `:topology` for terminal network inspection in such a project.
+
+| Lain API | Meaning |
+| --- | --- |
+| `(world:current)`, `(world:spawn w)` | Get the sampled root or spawn a child with the same network. |
+| `(tell x value)`, `(cell:reference x)` | Refer to a connected cell, even when its value is pending. |
+| `(world:tell ref value)`, `(world:extend w action)` | Make an action from a reference and settle it in a child. |
+| `(world:observe w target)`, `(world:inspect w target)` | Read an observation and optionally the neighboring propagator IDs. |
+| `(world:once w action target)`, `(world:alternatives w actions)` | Project a supported scalar from a disposable tell or make independent children. |
+| `(world:define w name expr)`, `(world:rewrite w name expr)`, `(world:forget w name)` | Add, replace, or shadow a name in a new lexical frame. |
+| `(world:load w source)`, `(world:evaluate w source)` | Settle an isolated source unit or project a settled scalar. Source actions use host-provided libraries and reject imports. |
+| `(world:source w)`, `(world:bindings w)`, `(world:diff ancestor w)` | Read the local source and action history. |
+| `(world:join base left right)` | Join independent histories or return `:incompatible`. |
+| `(initial-situation w)`, `(extend s a)`, `(observe s target)` | Start, advance, or observe a situation. |
+| `(world-of s)`, `(parent s)`, `(action s)`, `(actions s)` | Read a situation's world, parent, and history. |
+| `(possible? s a)`, `(replay s path)`, `(situation:join base left right)` | Check action preconditions, replay a history, or join two branches. |
+
+The Lain library uses `:initial` and `:none` for a root action and absent
+parent. A world or situation handle contains an immutable runtime snapshot.
+Use the accessors and lineage functions to examine it.
+
+The migrated library covers the world and situation operations used to model
+candidate revisions. Heuristic's search, failure explanation, background
+scheduling, and tool integrations remain in its own repository. The
+old research module linker and its proof vocabulary are outside this port.
+
+## Capture, branch, and observe from Clojure
 
 ```clojure
 (require '[propagators.runtime :as runtime]
@@ -13,7 +59,7 @@ Clojure functions. Lain source still uses the existing language forms.
 
 (def session (lain/create-session {}))
 (runtime/extend-source!
- session {:source "(define a) (define b) (define sum (+ a b))"})
+ session {:source "(define a (let-cell [port] port)) (define b (let-cell [port] port)) (define sum (+ a b))"})
 
 (def origin (lain/capture-world session))
 (def left (lain/extend-world origin (lain/world-tell 'a 2)))
@@ -75,7 +121,7 @@ occupied cell, a new contradiction in a shared output, or a changed checked
 observation yields `:incompatible`. Pass observations as the optional fourth
 argument to `join-situations`. A check compares the value and native evidence.
 
-The port covers tell, spawn, introspection, action history, replay, and checked
-joins of tell/spawn histories. Source loading and evaluation inside a world,
-lexical shadowing, and the original Lain `world:*` primitives remain separate
-work. The core stays independent of Heuristic's search and scheduling layers.
+Source actions can join when their written names are disjoint. Replay uses
+the new lexical scopes in order and rechecks every supplied observation.
+Forgetting a name creates a blank shadow and is supported in replay. Joins
+reject forget actions, following the original research behavior.

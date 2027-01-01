@@ -1,16 +1,24 @@
 (ns propagators.runtime.project
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
+            [propagators.compiler.lowering.one-time-network :as inspection]
             [propagators.runtime :as runtime]
+            [propagators.runtime.boundary.session-control :as control-effects]
             [propagators.runtime.boundary.terminal :as terminal-effects]
+            [propagators.runtime.boundary.time :as time-effects]
+            [propagators.runtime.ddb.language :as ddb]
             [propagators.runtime.ids :as ids]
+            [propagators.runtime.operators.session-control :as session-control]
             [propagators.runtime.operators.terminal :as terminal]
+            [propagators.runtime.operators.time :as time]
+            [propagators.runtime.operators.ttms :as ttms]
             [propagators.runtime.operators.combinators :as combinators]
             [propagators.runtime.session.extension :as extension]
             [propagators.runtime.session.environment-io :as environment-io]
             [propagators.runtime.session.file-loader :as loader]
             [propagators.runtime.session.program :as program]
-            [propagators.runtime.session.state :as state])
+            [propagators.runtime.session.state :as state]
+            [propagators.runtime.world.language :as world-language])
   (:import [clojure.lang Compiler DynamicClassLoader RT]))
 
 (defn- manifest [root]
@@ -46,6 +54,21 @@
       (swap! session assoc :terminal/class-loader host-loader)
       (finally (.setContextClassLoader thread previous)))))
 
+(defn- check-entry!
+  ([session] (check-entry! session nil))
+  ([session before]
+   (when-not (= (:runtime/errors before) (:runtime/errors @session))
+     (when-let [error (last (:runtime/errors @session))]
+       (throw (ex-info (:message error) error))))
+   (doseq [[id {:keys [request status receipt]}] (:environment/effects @session)
+           :when (and (= :failed status)
+                      (not= status (get-in before [:environment/effects id :status]))
+                      (#{:environment/load-lain :environment/load-primitive-environment}
+                       (:boundary/kind request)))]
+     (throw (ex-info (str "Failed to import " (get-in request [:boundary/payload :file])
+                          ". " (get-in receipt [:diagnostics 0 :message]))
+                     receipt)))))
+
 (defn extend! [session]
   (locking session
     (let [root (:terminal/root @session)
@@ -56,7 +79,7 @@
         (throw (ex-info "Project contains duplicate extension ids or sources" {})))
       (doseq [[key previous] installed]
         (when-not (= previous (indexed key))
-          (throw (ex-info "An installed extension changed. Use :restart." {:entry key}))))
+          (throw (ex-info "An installed extension changed. Use (session:restart)." {:entry key}))))
       (let [candidate (atom (assoc-in @session [:runtime/options :console-writer] nil))
             additions (remove #(contains? installed (first %)) entries)]
         (doseq [[[type _] entry] additions]
@@ -64,28 +87,42 @@
             :extension (install-host! candidate root entry)
             :source (loader/load-file! candidate (rooted root entry))))
         (when (seq additions)
+          (check-entry! candidate)
           (reset! session (-> @candidate
                               (assoc :terminal/extensions indexed)
                               (assoc :runtime/options (:runtime/options @session))
                               program/repair-unresolved-application-operators)))
         {:added (count additions)}))))
 
-(defn open-project [{:keys [file console-writer]}]
+(defn- install-reflection! [session]
+  (when-not (get-in @session [:session/extensions :lain/reflection])
+    (runtime/install-session-extension!
+     session (extension/extension-bundle
+              {:id :lain/reflection :bindings (inspection/trace-environment) :effects []})
+     {})))
+
+(defn open-project [{:keys [file console-writer libraries]}]
   (let [entry (when file (.getCanonicalFile (io/file file)))
         root (if entry (.getParentFile entry) (.getCanonicalFile (io/file ".")))
         session (runtime/new-session {:console-writer console-writer
+                                     :libraries (merge {"lain:world" world-language/prepare!
+                                                        "lain:reflection" install-reflection!
+                                                        "lain:ttms" ttms/prepare!
+                                                        "lain:ddb" ddb/prepare!} libraries)
                                      :after-clock-update runtime/schedule-trace-refreshes!})]
     (runtime/install-session-extension!
      session (extension/extension-bundle
               {:id :lain/terminal
-               :bindings (into terminal/bindings combinators/bindings)
+               :bindings (into time/bindings (concat terminal/bindings combinators/bindings session-control/bindings))
                :effects []
-               :boundary-handlers terminal-effects/handlers})
+               :boundary-handlers (into terminal-effects/handlers (concat time-effects/handlers control-effects/handlers))})
      {:outbox-id (ids/boundary-outbox-id)})
     (swap! session assoc :terminal/root root)
     (loader/load-source! session (slurp (io/resource "propagators/runtime/terminal.lain")))
     (extend! session)
     (when entry (loader/load-file! session entry))
+    (world-language/publish-when-requested! session)
+    (check-entry! session)
     session))
 
 (defn start! [session]
@@ -96,17 +133,20 @@
 
 (defn submit-source! [session request]
   (locking session
-    (let [result (runtime/extend-source! session request)]
+    (let [before @session
+          result (runtime/extend-source! session request)]
       (when (seq (:blocks result))
         (runtime/refresh-trace-subscriptions! session)
         (start! session))
+      (world-language/publish-when-requested! session)
+      (check-entry! session before)
       result)))
 
 (defn set-premise! [session name active?]
   (locking session
     (when-not (contains? (:terminal/premises @session) name)
       (throw (ex-info "Unknown clock premise" {:premise name})))
-    (state/mutate-session! session #(terminal-effects/set-clock-premise % name active?))
+    (state/mutate-session! session #(time-effects/set-clock-premise % name active?))
     (start! session)))
 
 (defn control! [session {:keys [op premise]}]

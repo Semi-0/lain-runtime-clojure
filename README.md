@@ -33,5 +33,13 @@ provide local-root overrides without changing this file.
 See the [quickstart](doc/quickstart.md) and [tutorial](doc/tutorial.md).
 The terminal can export topology as EDN and draw graphs through the optional
 [Lain Renderer](https://github.com/Semi-0/lain-renderer) executable.
-The experimental Clojure [World and situation API](doc/world-api.md) supports
-branching, observation, replay, and checked joins over settled snapshots.
+Load the experimental [World and situation API](doc/world-api.md) with
+`(load-lain "lain:world")` at the beginning of a Lain file.
+It supports branching, observation, replay, and checked joins over settled snapshots.
+
+Run [a hypothetical network](examples/choose.lain) with
+`lain run examples/choose.lain`. Its first expression imports `lain:ddb`,
+including World. The [counter](examples/counter.lain) imports `lain:ttms`
+to apply a succession of networks to a versioned state cell. These packages
+use the terminal compiler and the same session extension API as projects.
+See [source imports](doc/quickstart.md#source-imports) for the available names.

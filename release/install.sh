@@ -2,7 +2,7 @@
 set -euo pipefail
 version=${1:-}
 [[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] || {
-    echo 'Usage: bash install.sh VERSION (for example v0.1.0-alpha.1)' >&2
+    echo 'Usage: bash install.sh VERSION (for example v0.1.0-alpha.2)' >&2
     exit 2
 }
 case "$(uname -s):$(uname -m)" in
@@ -10,7 +10,7 @@ case "$(uname -s):$(uname -m)" in
     Linux:aarch64|Linux:arm64) arch=aarch64 ;;
     *) echo 'Lain requires Linux x86_64 or ARM64' >&2; exit 1 ;;
 esac
-base=${LAIN_RELEASE_BASE:-https://github.com/Semi-0/lain/releases/download}
+base=${LAIN_RELEASE_BASE:-https://github.com/Semi-0/lain-lang/releases/download}
 data=${XDG_DATA_HOME:-"$HOME/.local/share"}/lain
 bin="$HOME/.local/bin"
 mkdir -p "$data/versions" "$bin"

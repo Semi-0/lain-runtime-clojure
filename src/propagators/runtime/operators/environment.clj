@@ -128,12 +128,12 @@
        (invalid :invalid-file "load-primitive-environment expects a file path"
                 {:file file})
 
-       (not (qualified-keyword? entry))
-       (invalid :invalid-entry "primitive entry must be a namespaced keyword"
+       (not (qualified-symbol? entry))
+       (invalid :invalid-entry "primitive entry must be a quoted qualified symbol"
                 {:entry entry})
 
        :else
-       (valid {:file file :entry entry :revision (or revision 0)})))
+       (valid {:file file :entry (keyword entry) :revision (or revision 0)})))
    :effect/identity-parts (juxt :file :entry :revision)})
 
 (defn load-primitive-environment-operator

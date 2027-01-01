@@ -9,6 +9,7 @@
             [propagators.compiler.model.operator-value :as operator-value]
             [propagators.runtime.session.program :as program]
             [propagators.runtime.session.extension :as extension]
+            [propagators.runtime.session.input :as input]
             [propagators.runtime.session.environment-export :as export]
             [propagators.runtime.session.program.source :as source]
             [propagators.runtime.session.state :as state]
@@ -30,6 +31,13 @@
 (defn canonical-file
   [file]
   (.getCanonicalFile (io/file file)))
+
+(defn- import-file [state path]
+  ;; Relative imports belong to this terminal project, even in a late branch.
+  ;; Embedded sessions without a project keep their own working directory.
+  (let [file (io/file path)
+        root (:terminal/root state)]
+    (canonical-file (if (or (.isAbsolute file) (nil? root)) file (io/file root path)))))
 
 (defn sha-256
   [^bytes bytes]
@@ -90,9 +98,13 @@
   (let [source-text (pr-str form)
         block (hidden-form-block runtime-state client-id source-text)
         result-key [client-id (:index block)]
+        ;; Successive forms can update the same effect port, just like
+        ;; clock or runtime inputs. Failed forms discard the candidate tick.
+        tick (input/next-runtime-commit-tick runtime-state)
         candidate (-> runtime-state
                       (update :external-sources (fnil conj []) block)
-                      (assoc :next-order (inc (:order block)))
+                      (assoc :next-order (inc (:order block)) :runtime/commit-tick tick)
+                      (input/assoc-program-commit-tick tick)
                       (program/compile-program-form block 0 source-text))
         failure (get-in candidate [:program/results result-key :error])]
     (if failure
@@ -150,7 +162,7 @@
 
 (defn load-lain-state
   [runtime-state {:keys [file revision]} drain-effects]
-  (let [canonical (canonical-file file)
+  (let [canonical (import-file runtime-state file)
         path (ensure-loadable-path! runtime-state canonical)
         bytes (Files/readAllBytes (.toPath canonical))
         digest (sha-256 bytes)
@@ -221,7 +233,7 @@
 
 (defn install-primitive-environment
   [runtime-state {:keys [file entry revision]}]
-  (let [canonical (canonical-file file)
+  (let [canonical (import-file runtime-state file)
         digest (file-digest canonical)
         bindings (read-primitive-bindings canonical entry)
         extension-id [:live-primitive-environment
@@ -246,10 +258,10 @@
                         {:order (block-model/next-global-order runtime-state)
                          :origin (.getPath canonical)
                          :form (list 'load-primitive-environment
-                                     (.getPath canonical) entry revision)
+                                     (.getPath canonical) (list 'quote (symbol entry)) revision)
                          :source (pr-str
                                   (list 'load-primitive-environment
-                                        (.getPath canonical) entry revision))}))
+                                        (.getPath canonical) (list 'quote (symbol entry)) revision))}))
      :receipt {:status :loaded
                :canonical-path (.getPath canonical)
                :digest digest
@@ -388,7 +400,7 @@
 (defn- environment-source-forms
   [runtime-state mode]
   (let [imports (map (fn [{:keys [file entry revision]}]
-                       (list 'load-primitive-environment file entry revision))
+                       (list 'load-primitive-environment file (list 'quote (symbol entry)) revision))
                      (:environment/primitive-imports runtime-state))
         blocks (block-model/source-blocks runtime-state)
         projected
@@ -492,9 +504,15 @@
 
 (defn load-lain
   [services runtime-state request]
-  (load-lain-state runtime-state
-                   (:boundary/payload request)
-                   (:drain-environment-effects services)))
+  (let [{:keys [file revision] :as payload} (:boundary/payload request)]
+    (if-let [prepare! (get-in runtime-state [:runtime/options :libraries file])]
+      ;; Only libraries explicitly supplied by the session host are importable.
+      ;; Use the same extension API as projects, with an isolated candidate.
+      (let [candidate (atom runtime-state)]
+        (prepare! candidate)
+        {:state @candidate
+         :receipt {:status :loaded :library file :revision revision :diagnostics []}})
+      (load-lain-state runtime-state payload (:drain-environment-effects services)))))
 
 (defn load-blocks
   [services runtime-state request]

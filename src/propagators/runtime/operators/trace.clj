@@ -52,7 +52,8 @@
 (defn- trace-messages
   [network graph-id outbox-id source-id direction-id target-id]
   (let [direction (if direction-id
-                    (net/network-cell-strongest network direction-id)
+                    (let [name (data/payload (net/network-cell-strongest network direction-id))]
+                      (when (symbol? name) (keyword name)))
                     :upstream)
         graph (net/network-cell-strongest network graph-id)
         source-value (net/network-cell-strongest network source-id)
@@ -82,7 +83,9 @@
                 (let [source-id (first inputs)
                       graph (net/network-cell-strongest network (peek inputs))
                       source (net/network-cell-strongest network source-id)
-                      direction (or direction (net/network-cell-strongest network (second inputs)))]
+                      direction (or direction
+                                    (let [name (data/payload (net/network-cell-strongest network (second inputs)))]
+                                      (if (symbol? name) (keyword name) name)))]
                   (when (and (not (value/unusable? graph))
                              (not (value/unusable? direction)))
                     (when-not (#{:upstream :downstream :both} direction)
@@ -200,6 +203,7 @@
                        (event/event-fact
                         {:input-id out :source (event/source fact)
                          :timestamp (event/timestamp fact) :source-state (event/source-state fact)
+                         :supports (event/fact-supports fact)
                          :evidence (event/fact-evidence fact)
                          :value (when (event/active? fact)
                                   (project (event/event-value fact)))})))
@@ -233,6 +237,10 @@
          ['modifier:high-level ::high-level]
          ['modifier:caller ::caller]
          ['modifier:select select-operator]
+         ['tracer:high-level (configured-observer 'tracer:high-level :high-level {}
+                                                  graph-id outbox-id)]
+         ['tracer:network (configured-observer 'tracer:network :roots {:caller? true}
+                                               graph-id outbox-id)]
          ['tracer:dataflow (tracer-factory 'tracer:dataflow #(configured-dataflow 'tracer:dataflow %))]]
         (map (fn [[name view]]
                [name (tracer-factory name #(configured-observer name view % graph-id outbox-id))]))

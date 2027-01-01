@@ -12,6 +12,7 @@
             [propagators.infra.cells.value :as value]
             [propagators.infra.core :as core]
             [propagators.infra.datastructures.compound-object :as obj]
+            [propagators.infra.datastructures.event :as event]
             [propagators.infra.message :refer [message]]
             [propagators.infra.network :as net]
             [propagators.infra.semantic-trace :as semantic-trace]))
@@ -305,6 +306,9 @@
     [:terminal :terminal/print]
     [(:boundary/id request)]
 
+    [:session :session/control]
+    [(:boundary/id request)]
+
     [:clock :clock/subscribe]
     [(:boundary/port request)
      (:boundary/kind request)
@@ -360,7 +364,7 @@
 
       (or (= :terminal (:boundary/port request))
           (= [:trace :trace/subscribe] [(:boundary/port request) (:boundary/kind request)]))
-      (if (> (or (:boundary/epoch request) 0) (or (:boundary/epoch old) 0))
+      (if (event/later? (or (:boundary/epoch request) 0) (or (:boundary/epoch old) 0))
         request old)
 
       (prefer-latest-boundary-request? request)

@@ -13,21 +13,24 @@ payload transformation as its own stage, write the same behavior as a pipe:
 
 ## Compiler
 
-The compiler turns a Lain expression into connected cells and propagators. The `|>` combinator connects its stages from left to right. Use `struct` for named slots and `list` for a sequence in Lain source.
+The compiler turns a Lain expression into connected cells and propagators.
+The `|>` combinator connects its stages from left to right. Use `struct`
+with quoted names for fields, for example `(struct 'temperature -4)`.
+Use `list` for a sequence in Lain source.
 
 ## Runtime
 
-The clock introduces ticks from outside the network. The console sends results back outside it after propagation. Use `:topology` to inspect the graph, or add `(observe fast)` to the two-clock program to trace the named cell. The terminal prints graph data as EDN and can draw it when the separate `lain-renderer` executable is on `PATH`. Use `:export-topology topology.edn` to save a graph for the standalone renderer.
+The clock introduces ticks from outside the network. The console sends results back outside it after propagation. Use `(session:topology)` to inspect the graph, or add `(observe fast)` to the two-clock program to trace the named cell. The terminal prints graph data as EDN and can draw it when the separate `lain-renderer` executable is on `PATH`. Use `(session:export-topology "topology.edn")` to save a graph for the standalone renderer.
 
 ## Truth maintenance
 
-In the two-clock example, each clock has a named premise. Withdraw one premise with `:retract fast-enabled` and compare the lines that continue. Reassert it with `:assert fast-enabled`. Add a shared premise to both clock configurations to see one fact support two independent branches.
+In the two-clock example, each clock has a named premise. Withdraw one premise with `(session:retract 'fast-enabled)` and compare the lines that continue. Reassert it with `(session:assert 'fast-enabled)`. Add a shared premise to both clock configurations to see one fact support two independent branches.
 
 ## Project sessions
 
 Place `lain.edn` next to the entry file. Use `:sources` for additional Lain files. The `:extensions` vector accepts entries with `:id`, a qualified `:factory` symbol, and optional `:script` and `:jars` paths. The factory returns a runtime session extension bundle. A local Clojure adapter can call classes in the configured JARs. Extensions run as trusted project code.
 
-Use `:extend` after adding entries to the manifest. Use `:restart` after editing an existing file or replacing a library.
+Use `(session:extend)` after adding entries to the manifest. Use `(session:restart)` after editing an existing file or replacing a library.
 
 For example, add this entry to `lain.edn`:
 
@@ -57,17 +60,20 @@ bundle whose bindings are ordinary compiler operators.
                               [(message out "hello from the project")])})]]}))
 ```
 
-Add the manifest entry while Lain is running and type `:extend`. The current
+Add the manifest entry while Lain is running and type `(session:extend)`. The current
 clock session keeps running. After starting a project that uses the new
 primitive, `(|> (demo:greeting) console:out)` prints its value.
 
 To control the drawing, connect the tracer to a visualizer stage explicitly:
 
-```clojure
+```lain
 (let-cell [graph]
-  (trace fast :both graph)
+  (trace fast 'both graph)
   (|> graph
-      (visualize (struct :layout :stress :stress-node-spacing 2.2))
+      (visualize
+        (struct
+          'layout 'stress
+          'stress-node-spacing 2.2))
       console:out))
 ```
 
@@ -79,11 +85,56 @@ Record the three most recent snapshots in a named history cell.
 (define frames (|> (trace:downstream-live fast) (history 3)))
 ```
 
-In the running terminal, enter `:replay frames 0` to view the oldest retained
+In the running terminal, enter `(session:replay 'frames 0)` to view the oldest retained
 snapshot. The index starts at zero within the current window. Replay shows
 the captured graph without resampling the live network.
 
 ## Composable tracers
+
+For a source-level diagram, call the preset directly on a cell. Start the
+terminal with `lain-renderer` on your search path for a drawing.
+
+```lain
+(define pulse (time:forever))
+
+(-> pulse
+    (console:echo "let's all love lain"))
+
+(|> (tracer:high-level pulse)
+    (visualize)
+    console:out)
+```
+
+Each greeting is followed by the clock source, its event timestamp, and its
+supporting premise.
+
+```text
+let's all love lain
+ [source: clock-1, timestamp: 1, premises: clock-1-enabled]
+```
+
+The timestamp is a logical counter local to the source. When multiple
+events support an output, their source timestamps appear under
+`dependencies`. Truth-maintained values print each active supporting
+premise with its epoch, such as `calibration@3`. Plain values print on
+their own.
+
+The two inputs to `console:echo` are the named clock cell and the greeting
+literal. The drawing shows `time:forever` feeding `pulse`, with arrows from
+both inputs to `console:echo`. The preset captures the connected top-level
+dataflow once, joins anonymous results to their definitions, and shows pipe
+stages and ordinary output consumers. It omits the tracer and its drawing
+pipeline. Two arrows between cells indicate bidirectional wiring.
+
+A `when ready` node marks activation. Its incoming arrow identifies the
+availability condition. Its outgoing arrows lead to calls installed by that
+top-level `when`. The data consumed by each call has its own arrows.
+
+This view summarizes committed application ports and proper linked lists.
+It collapses closure bodies and private intermediate cells. Inactive
+branches, nested control flow, and host extension internals are outside
+its scope. Use `(tracer:network pulse)` for outer structural connections
+or `tracer:children` to investigate a call.
 
 The project session supplies callable tracer constructors. Configure an
 observer once, then apply it to a cell. In this example, the high-level
@@ -101,7 +152,7 @@ and displays their captured values.
 (define snapshots (|> sample (history 3)))
 ```
 
-Use `:replay snapshots 0` to view the same frozen result. The ordinary
+Use `(session:replay 'snapshots 0)` to view the same frozen result. The ordinary
 directional tracers, such as `(trace:upstream total)`, also feed directly into
 `visualize` and `history`. The composable root, semantic, and child tracers
 retain their first available observation, while `trace:observe-live` follows

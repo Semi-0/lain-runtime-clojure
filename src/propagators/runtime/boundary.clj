@@ -1,5 +1,12 @@
 (ns propagators.runtime.boundary
-  "Boundary effect request and receipt data for compiler-2 runtime ports.")
+  "Boundary effect request and receipt data for compiler-2 runtime ports."
+  (:require [propagators.infra.datastructures.compound-object :as obj]
+            [propagators.infra.message :refer [message]]
+            [propagators.runtime.ids :as ids]))
+
+(defn outbox-message [id request]
+  (message (ids/boundary-outbox-id)
+           (obj/compound-object {(ids/effect-slot-key id) request})))
 
 (defn tui-write-effect-request
   [effect-id text-id payload epoch]

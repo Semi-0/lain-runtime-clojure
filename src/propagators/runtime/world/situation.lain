@@ -1,0 +1,10 @@
+;; Situations retain worlds and their parent situations for replay.
+(define initial-situation (network [w] (situation:initial w)))
+(define world-of (network [s] (situation:world s)))
+(define parent (network [s] (situation:parent s)))
+(define action (network [s] (situation:action s)))
+(define extend (network [s a] (situation:child s a)))
+(define observe (network [s target] (world:observe (world-of s) target)))
+(define possible? (network [s a] (situation:possible? s a)))
+(define actions (network [s] (situation:actions s)))
+(define replay (network [s path] (situation:replay s path)))
