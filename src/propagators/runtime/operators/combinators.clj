@@ -1,5 +1,6 @@
 (ns propagators.runtime.operators.combinators
   (:require [propagators.compiler.compiler.basis :as basis]
+            [propagators.compiler.lowering.application :as application]
             [propagators.compiler.model.operator-value :as operator]
             [propagators.infra.cells.value :as value]
             [propagators.infra.datastructures.compound-object :as obj]
@@ -30,7 +31,7 @@
             next-todo (next todo)
             target (if next-todo (ids/stable-node-id :terminal/pipe output (count todo)) output)
             effects (conj effects (gur/declare-cell target)
-                          (gur/apply-closure-effect stage [context source] target))]
+                          (application/apply-closure-effect stage [context source] target))]
         (if next-todo (recur target next-todo effects) effects)))
     (if (= input output) []
         [(connection-effect input output) (connection-effect output input)])))
@@ -193,8 +194,8 @@
         {:messages [(message gate (basis/switch-operator))]
          :effects [(gur/declare-cell test-id)
                    (gur/declare-cell gate)
-                   (gur/apply-closure-effect predicate [context input] test-id)
-                   (gur/apply-closure-effect gate [context input test-id] output)]}))}))
+                   (application/apply-closure-effect predicate [context input] test-id)
+                   (application/apply-closure-effect gate [context input test-id] output)]}))}))
 
 (def switch-operator
   (operator/operator-closure
@@ -206,7 +207,7 @@
         (let [gate (ids/stable-node-id :switch output :builtin)]
           {:messages [(message gate (basis/switch-operator))]
            :effects [(gur/declare-cell gate)
-                     (gur/apply-closure-effect gate (into [context] args) output)]})))}))
+                     (application/apply-closure-effect gate (into [context] args) output)]})))}))
 
 (def bindings
   [['|> pipe] ['compose compose-operator] ['struct struct-operator]

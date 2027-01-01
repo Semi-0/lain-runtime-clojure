@@ -267,3 +267,36 @@
     (is (= '[[route bus] [policy direct]] (get-in original [:report :nogoods 0 :literals])))
     (is (= '[[bus direct]] (get-in changed [:report :answers])))
     (is (not (#'ddb/reusable? original (:query changed))))))
+
+(deftest returned-networks-keep-their-hypothesis-through-a-pipe
+  (let [r (solve "(define route (network [t] (+ t 1)))
+                  (define policy ((hypo-net 'once) [path] (network [t] (path t))))
+                  (define policy ((hypo-net 'twice) [path] (network [t] (path (path t)))))
+                  (define service (policy route))
+                  (require (= (service 2) 4))
+                  (ddb:solve-all (= (|> 2 service) 4))")]
+    (is (= 'completed (:status r)))
+    (is (= '[[twice]] (:answers r)))
+    (is (= '[[[policy once]]] (mapv :literals (:nogoods r))))))
+
+(deftest a-returned-field-can-itself-be-a-chosen-network
+  (let [r (solve "(define route ((hypo-net 'relay) [x] (+ x 1)))
+                  (define route ((hypo-net 'tunnel) [x] (+ x 3)))
+                  (define policy
+                    ((hypo-net 'once) [path]
+                      (struct
+                        'budget 2
+                        'service (network [x] (path x)))))
+                  (define policy
+                    ((hypo-net 'twice) [path]
+                      (struct
+                        'budget 3
+                        'service (network [x] (path (path x))))))
+                  (define delivery (policy (ddb:choice route)))
+                  (define transport ((slot 'service) delivery))
+                  (require (= ((slot 'budget) delivery) 3))
+                  (ddb:solve-all (= (|> 2 transport) 4))")]
+    (is (= 'completed (:status r)))
+    (is (= '[[relay twice]] (:answers r)))
+    (is (= '#{[[policy once]] [[route tunnel] [policy twice]]}
+           (set (map :literals (:nogoods r)))))))
