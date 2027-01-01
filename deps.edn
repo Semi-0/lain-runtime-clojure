@@ -4,7 +4,7 @@
          :git/sha "9d585e9883285851ca9645c052d523d84ad527ed"}
         io.github.Semi-0/lain-compiler
         {:git/url "https://github.com/Semi-0/lain-compiler.git"
-         :git/sha "5b79e7733543d61601334d6b9f4a6a62b7f36236"}
+         :git/sha "cd55e52e73e1f7c2a56352eb87ec3ac50b75b3b8"}
         meander/epsilon {:mvn/version "0.0.650"}}
  :aliases {:test {:extra-paths ["test" "dev"]
                   :main-opts ["-m" "run-tests"]}

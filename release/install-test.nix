@@ -35,12 +35,14 @@ let
       printf '%s\n' '(session:quit)'
       exit 1
     } | lain run "$HOME/hello.lain" > "$HOME/output"
-    printf '%s\n' '(define answer 41)' '(+ answer 1)' '(define a 1)' '(define a 2)' \
+    printf '%s\n' '(define answer 41)' '(+ answer 1)' '(empty-list? (list 1))' \
+      '(define done (empty-list? tail))' '(define tail (list))' 'done' \
+      '(define a 1)' '(define a 2)' \
       '(console:out a)' '(contradiction? a)' '(session:quit)' \
       | timeout 600 lain > "$HOME/repl-output" 2> "$HOME/repl-log"
     cat "$HOME/repl-log" >&2
     if grep -Fq 'Reflection warning' "$HOME/repl-log"; then exit 1; fi
-    printf '%s\n' '42' 'Contradiction in a' '  1' '  2' 'true' | diff -u - "$HOME/repl-output"
+    printf '%s\n' '42' 'false' 'true' 'Contradiction in a' '  1' '  2' 'true' | diff -u - "$HOME/repl-output"
   '';
 in
 pkgs.testers.runNixOSTest {

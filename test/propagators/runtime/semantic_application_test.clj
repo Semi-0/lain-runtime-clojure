@@ -24,3 +24,27 @@
     (is (contains? edges ["4" "call inc"]))
     (is (contains? edges ["call inc" "result"]))
     (is (= graph (semantic/compiled-application-semantic-graph compiled network)))))
+
+(deftest preview-preserves-the-original-print-prefix
+  (doseq [x [[1 2 3 4 5] {:a {:b {:c [1 2 3]}}} '(x "escaped\n" λ)
+             (vec (range 300)) (apply str (repeat 198 "a"))
+             (apply str (repeat 199 "a"))]]
+    (let [s (pr-str x)]
+      (is (= (if (> (count s) 200) (str (subs s 0 200) "...") s)
+             (semantic/display-cell-value x)))))
+  (is (= "a/b" (semantic/display-cell-value :a/b))))
+
+(deftest preview-does-not-walk-an-unseen-tail
+  (let [tail (lazy-seq (throw (ex-info "unseen" {})))
+        ;; Clojure print-sequential reads one element ahead before printing.
+        xs (cons (apply str (repeat 230 "x")) (cons :lookahead tail))]
+    (is (= 203 (count (semantic/display-cell-value xs))))
+    (is (not (realized? tail)))))
+
+(deftest preview-respects-caller-limits-and-propagates-print-errors
+  (binding [*print-level* 2 *print-length* 3]
+    (let [x [1 [2 [3]] 4 5]]
+      (is (= (pr-str x) (semantic/display-cell-value x)))))
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"broken printer"
+        (semantic/display-cell-value
+         (lazy-seq (throw (ex-info "broken printer" {})))))))

@@ -70,15 +70,42 @@
            (assoc-in [:nodes node-id] node-label))
        node-id])))
 
+(def ^:private label-limit 200)
+
+(defn- printed-preview
+  "Stop printing at the label boundary, even for nested or lazy collections."
+  [v]
+  (let [buf (StringBuilder. (inc label-limit))
+        full (delay (ex-info "Preview complete" {}))
+        write! (fn [^String s off len]
+                 (let [n (min len (- (inc label-limit) (.length buf)))]
+                   (.append buf s (int off) (int (+ off n)))
+                   (when (> (.length buf) label-limit) (throw @full))))
+        writer (proxy [java.io.Writer] []
+                 (write
+                   ([x] (let [s (cond (string? x) x
+                                      (number? x) (str (char x))
+                                      :else (String. ^chars x))]
+                          (write! s 0 (count s))))
+                   ([x off len] (write! (if (string? x) x (String. ^chars x)) off len)))
+                 (flush [])
+                 (close []))]
+    (try
+      (binding [*out* writer] (pr v))
+      (catch clojure.lang.ExceptionInfo e
+        (when-not (and (realized? full) (identical? @full e)) (throw e))))
+    (str buf)))
+
 (defn display-cell-value
   [v]
   (when-not (value/unusable? v)
     (let [s (cond
-              (closure-value/closure-info? v) (str "network " (pr-str (closure-value/closure-inputs v)))
+              (closure-value/closure-info? v) (str "network " (printed-preview (closure-value/closure-inputs v)))
               (net/network? v) "network"
-              :else (demo/display-name v))]
-      (if (< 200 (count s))
-        (str (subs s 0 200) "...")
+              (or (keyword? v) (symbol? v)) (demo/display-name v)
+              :else (printed-preview v))]
+      (if (< label-limit (count s))
+        (str (subs s 0 label-limit) "...")
         s))))
 
 (defn- alias-node-set
