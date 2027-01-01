@@ -167,9 +167,16 @@
                       [n props] (combinators/install-struct n slots out)]
                   (assoc state :program/net (nb/run-propagators n props))))
         tick (inc (or (:tick prior) 0))
-        updates (for [[k v] report :let [id (fields k)]
-                      :when (not= v (get-in prior [:report k]))]
-                  {:cell-id id :update (if all? (event/active-event id 'ddb tick v) v)})]
+        ;; A live report can lose its winner. Withdraw the old readings on
+        ;; the same ports so existing and future readers see the same state.
+        updates (for [[k id] fields
+                      :let [v (get report k)]
+                      :when (not= (find report k) (find (:report prior) k))]
+                  {:cell-id id
+                   :update (cond
+                             (not all?) v
+                             (contains? report k) (event/active-event id 'ddb tick v)
+                             :else (event/retraction-event id 'ddb tick))})]
     (-> state
         (assoc-in [:ddb/queries out] (assoc result :fields fields :tick tick))
         (input/apply-program-updates (into (mapv world/tell-update (:actions result)) updates)))))

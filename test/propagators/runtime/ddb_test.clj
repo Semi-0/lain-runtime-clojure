@@ -177,3 +177,40 @@
   (let [r (solve clearance-query)]
     (is (= 'pending (:status r)))
     (is (= '[[[travel rail]]] (mapv :literals (:nogoods r))))))
+
+(defn- active-readings [s names]
+  (let [w (world/capture s)]
+    (mapv (fn [id]
+            (let [v (:value (world/observe w id))]
+              (cond (value/nothing? v) []
+                    (event/event-projection? v) (mapv event/event-value (event/projection-facts v))
+                    :else v)))
+          names)))
+
+(deftest live-winner-fields-retract-together-and-can-return
+  (let [s (fresh (atom []))
+        early '[answer1 premises1]
+        late '[answer2 premises2]
+        winner '[[[walk]] [[[travel walk 1]]]]
+        none [[] []]
+        initial (submit s (str "(load-lain \"lain:ttms\")
+                                (define clearance (ttms:init false 1)) " clearance-query
+                               "(define answer1 ((slot 'answer) report))
+                                (define premises1 ((slot 'premises) report))"))
+        {:keys [answer premises]} (:fields (first (vals (:ddb/queries @s))))
+        report [answer premises]]
+    (is (= 'unsatisfiable (:status initial)))
+    (is (= none (active-readings s early)))
+    (is (= '[[walk]] (:answers (submit s "(ttms:send clearance 2 true)"))))
+    (is (= winner (active-readings s report) (active-readings s early)))
+    (let [r (submit s "(ttms:send clearance 3 false)")]
+      (is (= '[unsatisfiable []] ((juxt :status :answers) r)))
+      (is (= none (active-readings s report) (active-readings s early))))
+    (submit s "(define answer2 ((slot 'answer) report))
+               (define premises2 ((slot 'premises) report))")
+    (is (= none (active-readings s late)))
+    (submit s "(ttms:send clearance 4 true)")
+    (is (= winner (active-readings s report) (active-readings s early) (active-readings s late)))
+    (doseq [id report]
+      (let [events (event/facts (net/network-cell-content (:program/net @s) id))]
+        (is (= [true false true] (mapv event/active? (sort-by event/timestamp events))))))))
