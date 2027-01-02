@@ -36,6 +36,28 @@ def policies(paths):
                   *(round(median(r[k] for r in runs)/1e6, 2) for k in measures))
 
 
+if len(sys.argv) == 4 and sys.argv[1] == '--cells':
+    modes = ['relay', 'local', 'peer', 'ties']
+    for idx, path in enumerate(sys.argv[2:]):
+        rows = [parse(row) for row in Path(path).read_text().splitlines()]
+        if idx == 0:
+            case = rows[0]['case']
+        assert [(r['case'], r['trial'], r['mode']) for r in rows] == [
+            (case, t + 100 * idx, mode) for t in range(1, 5)
+            for mode in (modes if t % 2 == idx else modes[::-1])]
+        for row in rows:
+            records[row['mode']].append(row)
+    print("case mode statuses verified_partitions/32 tells[min,max] wall_ms cpu_ms MB")
+    for mode in modes:
+        runs = records[mode]
+        statuses = [r['status'] for r in runs]
+        tells = [r['tells'] for r in runs]
+        print(case, mode, ','.join(f'{x}={statuses.count(x)}' for x in sorted(set(statuses))),
+              sum(r['solved'] for r in runs), f'{median(tells)}[{min(tells)},{max(tells)}]',
+              *(round(median(r[k] for r in runs)/1e6, 2) for k in measures))
+    sys.exit(0)
+
+
 if len(sys.argv) == 4 and sys.argv[1] in ('--rank', '--online'):
     modes = ['silent', 'relay', 'random', 'individual', 'conditional', 'repair']
     if sys.argv[1] == '--online':

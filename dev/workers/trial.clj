@@ -207,7 +207,7 @@
       (loader/load-source! session "(load-lain \"lain:ddb\")")
       (let [parallel (when parallel?
                        (let [make (requiring-resolve 'propagators.infra.experimental.runner.concurrent/runner)]
-                         (fn [ids state] ((make pool 2 ids) state))))]
+                         (fn [ids state] ((make pool 2 ids) state (get state :budget Long/MAX_VALUE)))))]
         (doseq [fixture (conj fixtures partial-fixture)]
           (bench threads @session fixture reverse? parallel)))
       (finally (.shutdownNow pool) (project/close! session) (shutdown-agents)))))

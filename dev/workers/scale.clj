@@ -100,12 +100,32 @@
       n (parse-long size)
       fixture (case kind
                 :mixed (mixed n)
+                :functions (let [label #(symbol (str %1 "-" %2))]
+                             [kind
+                              (str "(define goal (= (c (b (a 5))) 0)) "
+                                   (apply str
+                                          (for [[f op size] [['a '+ 2] ['b '+ 2] ['c '- n]]
+                                                j (range 1 (inc size))]
+                                            (str "(define " f " ((hypo-net '" (label f j)
+                                                 ") [x] (" op " x " j "))) "))))
+                              (vec (for [a [1 2] b [1 2]]
+                                     [(label 'a a) (label 'b b) (label 'c (+ 5 a b))]))])
+                :opposed [:opposed
+                          "(domain a (range 1 4)) (domain b (range 1 4)) (domain c (range 1 2))
+                           (define goal (= (+ (* (* (- a 2) (- a 4)) (* (- a 2) (- a 4))) (* (* (- b 1) (- b 3)) (* (- b 1) (- b 3))))
+                                           (- 1 c)))"
+                          [[2 1 1] [2 3 1] [4 1 1] [4 3 1]]]
+                :impossible [:impossible
+                             "(domain a (range 1 2)) (domain b (range 1 2)) (domain c (range 1 2))
+                              (define goal (> c 3))" []]
                 (:same :flip) (transfer kind n)
                 (problem kind n))]
   (with-redefs [fixtures [] partial-fixture fixture]
-    (if (#{"rank" "online"} rounds)
+    (cond
+      (= "cells" rounds) (load-file "dev/workers/cells.clj")
+      (#{"rank" "online"} rounds)
       (do (load-file "dev/workers/policies.clj")
           (if (= rounds "online")
             (load-file "dev/workers/online.clj")
             (main true (= order "reverse") (resolve 'workers.trial/scaled-policies))))
-      (main true (= order "reverse") (if (= rounds "screen") screen measure)))))
+      :else (main true (= order "reverse") (if (= rounds "screen") screen measure)))))

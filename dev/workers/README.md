@@ -258,3 +258,5 @@ See [scaling to 10, 15 and 20 alternatives](scaling.md) for guarded runs and the
 See [concurrent candidate ranking](ranking.md) for first-answer and exhaustive comparisons.
 
 See [Bayesian scoring at cell merge](online.md) for split penalties, strongest selection and matched controls.
+
+See [autonomous choice cells](cells.md) for a separate experiment without shared nogoods or a central search procedure.
