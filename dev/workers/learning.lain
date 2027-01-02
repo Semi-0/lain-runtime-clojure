@@ -1,0 +1,33 @@
+(load-lain "lain:ddb")
+(load-lain "lain:ttms")
+
+(define x (ttms:init 4 0))
+
+(define y (ttms:init 6 0))
+
+(define f
+  ((hypo-net 'increment) [n]
+    (+ n 1)))
+
+(define f
+  ((hypo-net 'double) [n]
+    (* n 2)))
+
+(define g
+  ((hypo-net 'plus) [n]
+    (+ n 1)))
+
+(define g
+  ((hypo-net 'twice) [n]
+    (* n 2)))
+
+(define goal (f 3))
+
+(<-> goal x)
+
+(define other (g 3))
+
+(<-> other y)
+
+(ddb:solve-all goal)
+(ddb:close goal)
