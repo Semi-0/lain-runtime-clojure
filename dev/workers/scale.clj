@@ -1,5 +1,7 @@
 ;; Run through scale.py for host memory protection.
-(binding [*command-line-args* ["policies"]] (load-file "dev/workers/trial.clj"))
+(let [wired? (= "wired" (nth *command-line-args* 2 nil))]
+  (binding [*command-line-args* ["policies"]]
+    (if wired? (require 'workers.domain-trial) (load-file "dev/workers/trial.clj"))))
 (in-ns 'workers.trial)
 
 (defn problem [kind n]
@@ -136,6 +138,7 @@
       batch (mapv #(apply fixture-for %) (if (= order "reverse") (reverse cases) cases))]
   (with-redefs [fixtures (pop batch) partial-fixture (peek batch)]
     (cond
+      (= "wired" rounds) (load-file "dev/workers/wired.clj")
       (#{"cells" "hard" "combined" "stages"} rounds) (load-file "dev/workers/cells.clj")
       (#{"rank" "online"} rounds)
       (do (load-file "dev/workers/policies.clj")

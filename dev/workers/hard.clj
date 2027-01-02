@@ -4,6 +4,7 @@
 ;; exclusions accumulate. A new context replaces the current projection.
 (defrecord Context [path situation])
 (defrecord Reject [option because])
+(defrecord Visited [option prefix])
 (defrecord Domain [source options context exclusions])
 (defrecord Trace [tells exhausted jumps status row])
 (defrecord Step [tell exhausted jump status row])
@@ -16,6 +17,8 @@
 
 (defn incorporate [bank update]
   (cond
+    (instance? Visited update)
+    (update-in bank [:visited (:option update)] (fnil conj #{}) (:prefix update))
     (instance? Context update) (assoc bank :context update)
     (instance? Structural update) (assoc bank :structural (:blocked update))
     (instance? Reward update) (update-in bank [:wins (:option update)] (fnil inc 0))
@@ -33,16 +36,31 @@
              (let [w (get wins x 0)]
                (/ (inc w) (+ 2 w (get losses x 0))))) > options))
 
+(defn wired-choice [{:keys [source context order options structural exclusions visited]}]
+  (let [path (:path context)
+        witness (fn [x] (some #(when (covers? path %) %)
+                              (concat (exclusions x) (get structural x))))
+        blocked (into {} (keep (fn [x] (when-let [why (witness x)] [x why]))) options)
+        live (filterv #(not (or (contains? blocked %)
+                                (contains? (get visited %) path))) options)]
+    (cond
+      (seq live) {:context context :premise [source (order live)]}
+      ;; A branch containing an answer or a pending leaf was visited.
+      ;; It cannot justify a learned contradiction.
+      (< (count blocked) (count options)) {:visited path}
+      :else {:exhausted (reduce merge {} (vals blocked))})))
+
 (defn project-choice [{:keys [source options context exclusions structural bayes] :as bank}]
-  (if-not context
-    value/nothing
+  (cond
+    (not context) value/nothing
+    (:order bank) (wired-choice bank)
+    :else
     (loop [[x & more :as remaining] (if (and bayes (or (:wins bank) (:losses bank))) (ranked bank) options) reason {}]
       (if (seq remaining)
         (if-let [why (some #(when (covers? (:path context) %) %)
                            (if structural (concat (exclusions x) (get structural x)) (exclusions x)))]
           (recur more (merge reason why))
           {:context context :premise [source x]})
-        ;; Resolve away this decision only after every option has a witness.
         {:exhausted reason}))))
 
 (defn hard-handlers [f]
@@ -52,10 +70,13 @@
                     (cond
                       (instance? Domain old) (incorporate old incoming)
                       (instance? Trace old)
-                      (->Trace (+ (:tells old) (:tell incoming))
+                      (cond-> (->Trace (+ (:tells old) (:tell incoming))
                                (+ (:exhausted old) (:exhausted incoming))
                                (+ (:jumps old) (:jump incoming))
                                (:status incoming) (:row incoming))
+                        (:history old) (assoc :history (cond-> (:history old)
+                                                         (:row incoming)
+                                                         (conj [(:status incoming) (:row incoming)]))))
                       :else (ordinary old incoming n)))
                   cm/strongest-value
                   (fn [content n]
@@ -67,7 +88,7 @@
 (defn activation [mode choices checks depth closed?]
   (let [refs (mapv :cell choices)]
     (fn [[input] [trace & destinations] n]
-      (let [{:keys [context premise exhausted]} (net/network-cell-strongest n input)
+      (let [{:keys [context premise exhausted visited]} (net/network-cell-strongest n input)
             report (fn [jump status row]
                      (msg/message trace (->Step (if premise 1 0) (if exhausted 1 0)
                                                jump status row)))
@@ -80,19 +101,31 @@
                          [(report (if (< i (dec depth)) 1 0) :searching nil)
                           (msg/message (nth destinations i)
                                        (->Reject (support owner) (dissoc support owner)))])))]
-        (if exhausted
-          (reject exhausted)
+        (cond
+          visited
+          (if (zero? depth)
+            [(report 0 :done nil)]
+            (let [i (dec depth) owner (refs i)]
+              [(report 0 :searching nil)
+               (msg/message (nth destinations i)
+                            (->Visited (visited owner) (dissoc visited owner)))]))
+          exhausted (reject exhausted)
+          :else
           (let [[k v] premise
                 path (assoc (:path context) k v)
                 child (sit/extend (:situation context) (world/tell k v))
                 {:keys [failed? pending? proof]} (facts/inspect child checks choices path)]
             (cond
-              failed? (do (assert (and (empty? (:evidence proof))
+              failed? (do (assert (and (or (:order mode) (empty? (:evidence proof)))
                                        (covers? path (:literals proof))))
                           (reject (if (= mode :prefix) path (:literals proof))))
               (< (inc depth) (count refs))
               [(report 0 :searching nil)
                (msg/message (nth destinations (inc depth)) (->Context path child))]
+              (and (:first? mode) (not pending?)) [(report 0 :satisfied (mapv path refs))]
+              (:order mode)
+              [(report 0 (if pending? :pending :satisfied) (mapv path refs))
+               (msg/message (nth destinations depth) (->Visited v (:path context)))]
               pending? [(report 0 :pending nil)]
               :else (cond-> [(report 0 :satisfied (mapv path refs))]
                       (= mode :combined)
@@ -112,9 +145,11 @@
   (let [choices (:choices slice)
         cells (mapv (fn [_] (ids/new-node-id)) choices)
         trace (ids/new-node-id)
-        empty-log (->Trace 0 0 0 :searching nil)
+        empty-log (cond-> (->Trace 0 0 0 :searching nil)
+                    (:order mode) (assoc :history []))
         init (fn [g [j {:keys [cell values]}]]
-               (let [d (initialize mode origin ports j cell values)]
+               (let [d (cond-> (initialize mode origin ports j cell values)
+                         (:order mode) (assoc :order ((:order mode) cell)))]
                  (nb/install-cell g (cells j) d (cm/strongest-value d g))))
         g (reduce init (nb/install-cell n trace empty-log empty-log) (map-indexed vector choices))
         wire (fn [[g ids] j]
@@ -189,7 +224,8 @@
           (flush))))))
 
 (test-projection)
-(hard-handlers
+(when-not (= "wired" (nth *command-line-args* 2))
+ (hard-handlers
  #(if (= "hard" (nth *command-line-args* 2))
     (main true (= "reverse" (last *command-line-args*)) compare-hard)
-    (load-file "dev/workers/combined.clj")))
+    (load-file "dev/workers/combined.clj"))))

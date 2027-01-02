@@ -1,0 +1,13 @@
+(define declared
+  (network [candidates]
+    candidates))
+
+(define newest
+  (network [candidates]
+    (data:reverse candidates)))
+
+(define narrow-first
+  (network [candidates]
+    (data:pick (> (data:count candidates) 2)
+               (data:reverse candidates)
+               candidates)))
