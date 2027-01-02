@@ -84,7 +84,23 @@
     {:report (:report result) :proofs (subvec (:nogoods result) (count proofs))
      :accepted (count proofs)}))
 
-(defn dag [root q share?]
+(defn reorder [slice packets rank seed]
+  ;; Rank at handoff only. The prefix contains forced choices preceding this axis.
+  (if (and rank (seq packets))
+    (let [choices (:choices slice)
+          names (mapv :name choices)
+          history (mapv #(assoc (:report %) :names names) packets)]
+      (assoc slice :choices
+             (mapv (fn [i {:keys [name values] :as choice}]
+                     (let [forced (take-while #(= 1 (count (:values %))) (take i choices))
+                           prefix (into {} (map (juxt :name (comp first :values))) forced)
+                           order (rank history prefix name values (+ seed i))]
+                       (assert (= (frequencies values) (frequencies order)))
+                       (assoc choice :values order)))
+                   (range) choices)))
+    slice))
+
+(defn dag [root q {:keys [mode rank seed]}]
   ;; Each of the two first-wave propagators emits exactly one result, including
   ;; an empty proof vector. Each second-wave worker consumes both messages.
   (let [scope (Object.)
@@ -98,10 +114,14 @@
                 (fn [inputs [out] n]
                   (let [messages (mapv #(net/network-cell-strongest n %) inputs)]
                     (when (every? #(not (value/unusable? %)) messages)
-                      (let [proofs (if (and share? (seq messages))
-                                     (certificates scope q messages)
-                                     [])]
-                        [(msg/message out (assoc (run-question root slice proofs) :scope scope))]))))
+                      (let [packets (case mode
+                                      :silent []
+                                      :local (when-not first-wave? [(messages (mod i 2))])
+                                      :peer (when-not first-wave? [(messages (- 1 (mod i 2)))])
+                                      messages)
+                            proofs (if (seq packets) (certificates scope q packets) [])
+                            ordered (reorder slice packets rank (+ (or seed 0) (* i 13)))]
+                        [(msg/message out (assoc (run-question root ordered proofs) :scope scope))]))))
                 [id n] ((prop/construct-propagator ::shard step
                                                     (if first-wave? [] senders)
                                                     [(cells i)]) n)]
@@ -112,7 +132,7 @@
 (defn execute [root q mode run]
   (if (= mode :single)
     [(run-question root q [])]
-    (let [{:keys [network tasks cells ids]} (dag root q (= mode :relay))
+    (let [{:keys [network tasks cells ids]} (dag root q (if (map? mode) mode {:mode mode}))
           execution (run ids {:network network :tasks tasks})
           settled (runner/completed-network execution)]
       (mapv #(dissoc (net/network-cell-strongest settled %) :scope) cells))))
@@ -169,7 +189,7 @@
                       counts))
           (flush))))))
 
-(defn main [parallel? reverse?]
+(defn main [parallel? reverse? bench]
   (let [pool (Executors/newFixedThreadPool 2)
         gate (CyclicBarrier. 2)
         id (fn [] (.await gate 10 TimeUnit/SECONDS) (.getId (Thread/currentThread)))
@@ -185,8 +205,9 @@
                        (let [make (requiring-resolve 'propagators.infra.experimental.runner.concurrent/runner)]
                          (fn [ids state] ((make pool 2 ids) state))))]
         (doseq [fixture (conj fixtures partial-fixture)]
-          (benchmark threads @session fixture reverse? parallel)))
+          (bench threads @session fixture reverse? parallel)))
       (finally (.shutdownNow pool) (project/close! session) (shutdown-agents)))))
 
 (verify-receipt)
-(main (= "parallel" (first *command-line-args*)) (= "reverse" (second *command-line-args*)))
+(when-not (= "policies" (first *command-line-args*))
+  (main (= "parallel" (first *command-line-args*)) (= "reverse" (second *command-line-args*)) benchmark))

@@ -136,3 +136,119 @@ in both the single and partitioned comparisons. A separate control should
 measure retaining the same worker's B slice across waves with local reuse
 only. A broadcast to both recipients may provide no advantage over such
 a work assignment in these questions.
+
+## Does a different partition actually benefit?
+
+We repeated the two-wave experiment with seven concurrent policies. Each
+used the same complete-answer objective and the same two-worker pool.
+The 168 measured solves passed answer multiplicity, proof and unchanged
+root topology checks. The first warmup also compared each policy to its
+serial counterpart with the same seed. Worlds count child situations
+created by `ddb:publish` and conflicts count `ddb:learn` events.
+
+* Relay admits both first-wave packets, as above.
+* Local admits the packet covering the same B range. Peer admits only the
+  opposite B range. These are logical partitions. Thread identities can
+  change between waves. Both packets still traverse the graph, so this
+  control isolates information use and does not measure transport savings.
+* Random permutes the second-wave domains. Individual uses the original
+  Bayesian per-premise policy, conditional uses its prefix-aware counterpart
+  and repair ranks one-coordinate changes against observed conflicts.
+  All four receive the same proven exclusions as relay. Advisory ranking
+  uses only first-wave reports from the same execution. Every reorder must
+  preserve all domain values and multiplicities. Only the leading forced
+  choices are known at handoff. No policy changes order again inside a
+  shard. This random ordering is a control for ranking, not AMB retraction.
+
+Use a full Git checkout with the three research commits listed in
+`policies.sh`. The launcher extracts their policy functions into separate
+temporary namespaces. From the runtime root with INFRA as above, run
+
+```bash
+git fetch origin experiment/ddb-cold-probability experiment/ddb-cold-priority experiment/ddb-cold-repair
+for order in forward reverse; do
+  taskset -c 15-18 bash dev/workers/policies.sh "$order" > "policy-$order.edn"
+done
+python3 dev/workers/report.py --policies policy-forward.edn policy-reverse.edn
+```
+
+As above, six observations per row, seeds 3–5 and 103–105. The counts
+and costs below are medians, with min and max for child situations.
+
+```text
+case mode worlds[min,max] conflicts prunes deliveries wall_ms cpu_ms MB
+triples relay 8.0[8,8] 0.0 22.0 0.0 129.29 219.57 359.98
+triples local 8.0[8,8] 0.0 22.0 0.0 129.36 218.56 360.06
+triples peer 8.0[8,8] 0.0 22.0 0.0 130.46 220.16 359.99
+triples random 8.0[8,8] 0.0 22.0 0.0 130.45 218.82 360.19
+triples individual 8.0[8,8] 0.0 22.0 0.0 128.03 218.3 360.07
+triples conditional 8.0[8,8] 0.0 22.0 0.0 128.02 218.7 360.03
+triples repair 8.0[8,8] 0.0 22.0 0.0 129.0 217.85 360.09
+unsat relay 13.0[13,13] 1.0 20.0 2.0 148.12 237.64 391.89
+unsat local 13.0[13,13] 1.0 20.0 1.0 146.65 238.29 391.93
+unsat peer 14.0[14,14] 2.0 19.0 1.0 154.69 243.12 400.37
+unsat random 13.0[13,13] 1.0 20.0 2.0 153.01 241.91 391.99
+unsat individual 13.0[13,13] 1.0 20.0 2.0 150.33 240.4 391.95
+unsat conditional 13.0[13,13] 1.0 20.0 2.0 148.54 237.81 391.96
+unsat repair 13.0[13,13] 1.0 20.0 2.0 151.42 241.58 391.96
+chain relay 4.0[4,4] 0.0 4.0 0.0 91.12 161.77 268.41
+chain local 4.0[4,4] 0.0 4.0 0.0 90.07 161.67 268.41
+chain peer 4.0[4,4] 0.0 4.0 0.0 91.43 162.07 268.38
+chain random 4.0[4,4] 0.0 4.0 0.0 90.41 162.28 268.44
+chain individual 4.0[4,4] 0.0 4.0 0.0 91.08 163.17 268.45
+chain conditional 4.0[4,4] 0.0 4.0 0.0 90.92 162.82 268.45
+chain repair 4.0[4,4] 0.0 4.0 0.0 90.22 161.97 268.38
+partial relay 26.0[26,26] 2.0 16.0 4.0 163.5 288.82 474.81
+partial local 26.0[26,26] 2.0 16.0 2.0 159.57 287.48 474.67
+partial peer 28.0[28,28] 4.0 14.0 2.0 163.12 296.22 485.4
+partial random 26.0[26,26] 2.0 16.0 4.0 162.36 289.26 474.66
+partial individual 26.0[26,26] 2.0 16.0 4.0 159.59 287.9 474.75
+partial conditional 26.0[26,26] 2.0 16.0 4.0 161.67 288.13 474.73
+partial repair 26.0[26,26] 2.0 16.0 4.0 162.19 287.4 474.82
+```
+
+For unsat and partial, the same B partition obtained every pruning benefit
+of relay while accepting half the facts. The opposite partition repeated
+all the conflicts seen without sharing. The reason is visible in the proof
+literals. Each includes a particular B, independent of A. None can match
+the opposite B range. This is evidence for routing by overlapping domains
+on these questions. It leaves open whether broadcasting helps when a
+conflict depends only on C.
+
+No ranking policy reduced child counts below relay. The ranking opportunity
+is small in these domains, especially where upstream exclusion already
+fixes the choices. Complete enumeration also removes much of the incentive
+to find a particular witness early. A first-answer race, unbounded live
+updates and concurrent repair remain separate research questions.
+
+### Repeat with the extended harness
+
+We repeated the original five arms after adding the optional handoff
+policies. All 120 additional runs passed. The same two numerical fixtures
+saved one and two child situations respectively. The unsatisfiable case
+had disjoint wall ranges in this repeat and overlapping ranges in the
+original run. The single solver remained fastest on every fixture.
+
+```text
+case runner mode | worlds conflicts prunes deliveries | wall_ms [min,max] cpu_ms alloc_MB
+triples serial single 6 0 19 0 102.45 [99.01,104.18] 101.39 168.04
+triples serial silent 8 0 22 0 223.61 [215.46,225.54] 218.52 360.76
+triples serial relay 8 0 22 0 222.60 [212.60,227.30] 217.84 360.76
+triples concurrent silent 8 0 22 0 132.82 [128.88,142.60] 225.08 360.90
+triples concurrent relay 8 0 22 0 136.95 [130.57,142.72] 227.76 360.88
+unsat serial single 10 1 20 0 109.35 [107.71,115.16] 109.21 185.34
+unsat serial silent 14 2 19 0 239.55 [235.67,246.69] 236.92 401.18
+unsat serial relay 13 1 20 2 235.39 [231.54,241.54] 232.42 392.68
+unsat concurrent silent 14 2 19 0 153.58 [151.03,159.01] 245.90 401.30
+unsat concurrent relay 13 1 20 2 149.22 [146.07,150.45] 240.54 392.83
+chain serial single 3 0 3 0 60.27 [59.48,66.43] 60.26 100.50
+chain serial silent 4 0 4 0 160.42 [156.64,163.48] 158.10 268.45
+chain serial relay 4 0 4 0 159.93 [156.98,163.29] 158.81 268.42
+chain concurrent silent 4 0 4 0 93.72 [91.26,95.63] 165.55 268.59
+chain concurrent relay 4 0 4 0 92.59 [89.90,108.23] 165.18 268.63
+partial serial single 23 2 16 0 151.06 [147.53,153.79] 148.25 254.04
+partial serial silent 28 4 14 0 291.71 [289.27,295.03] 287.35 486.40
+partial serial relay 26 2 16 4 283.88 [280.78,289.05] 281.03 475.93
+partial concurrent silent 28 4 14 0 163.84 [157.43,167.38] 298.12 486.75
+partial concurrent relay 26 2 16 4 162.83 [160.05,163.54] 292.32 476.11
+```

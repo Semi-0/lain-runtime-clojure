@@ -17,6 +17,29 @@ def parse(row):
     assert '{' + ', '.join(f':{k} {v}' for k, v in fields) + '}' == row, row
     return {k: v[1:] if v.startswith(':') else int(v) for k, v in fields}
 
+def policies(paths):
+    modes = ['relay', 'local', 'peer', 'random', 'individual', 'conditional', 'repair']
+    for idx, path in enumerate(paths):
+        rows = [parse(row) for row in Path(path).read_text().splitlines()]
+        assert [(r['case'], r['trial'], r['mode']) for r in rows] == [
+            (case, t + 100 * idx, mode) for case in cases for t in range(3, 6)
+            for mode in (modes if t % 2 == idx else modes[::-1])]
+        for row in rows:
+            records[row['case'], row['mode']].append(row)
+    print("case mode worlds[min,max] conflicts prunes deliveries wall_ms cpu_ms MB")
+    for case in cases:
+        for mode in modes:
+            runs = records[case, mode]
+            worlds = [r['tells'] for r in runs]
+            print(case, mode, f'{median(worlds)}[{min(worlds)},{max(worlds)}]',
+                  *(median(r[k] for r in runs) for k in counts[1:]),
+                  *(round(median(r[k] for r in runs)/1e6, 2) for k in measures))
+
+
+if len(sys.argv) == 4 and sys.argv[1] == '--policies':
+    policies(sys.argv[2:])
+    sys.exit(0)
+
 assert len(sys.argv) == 3, 'pass forward and reverse logs'
 for idx, path in enumerate(sys.argv[1:]):
     rows = [parse(row) for row in Path(path).read_text().splitlines()]
