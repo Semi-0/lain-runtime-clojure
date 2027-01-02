@@ -262,3 +262,5 @@ See [Bayesian scoring at cell merge](online.md) for split penalties, strongest s
 See [autonomous choice cells](cells.md) for a separate experiment without shared nogoods or a central search procedure.
 
 See [cell-local exclusion and upstream exhaustion](hard.md) for proof-based feedback without inter-worker sharing.
+
+See [combined choice cells](combined.md) for structural regression, contextual exclusion and Bayesian ranking on fixed and staged questions.

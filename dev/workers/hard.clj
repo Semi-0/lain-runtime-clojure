@@ -11,20 +11,35 @@
 (defn covers? [path because]
   (every? (fn [[k v]] (= (find path k) [k v])) because))
 
+(defrecord Structural [blocked])
+(defrecord Reward [option])
+
 (defn incorporate [bank update]
   (cond
     (instance? Context update) (assoc bank :context update)
+    (instance? Structural update) (assoc bank :structural (:blocked update))
+    (instance? Reward update) (update-in bank [:wins (:option update)] (fnil inc 0))
     (instance? Reject update)
     (do (assert (contains? (set (:options bank)) (:option update)))
-        (update-in bank [:exclusions (:option update)] (fnil conj #{}) (:because update)))
+        (let [{:keys [option because]} update
+              known (get-in bank [:exclusions option])]
+          (cond-> (update-in bank [:exclusions option] (fnil conj #{}) because)
+            (and (:bayes bank) (not (contains? known because)))
+            (update-in [:losses option] (fnil + 0) (/ 1 (inc (count because)))))))
     :else (throw (ex-info "Unexpected choice message" {}))))
 
-(defn project-choice [{:keys [source options context exclusions]}]
+(defn ranked [{:keys [wins losses options]}]
+  (sort-by (fn [x]
+             (let [w (get wins x 0)]
+               (/ (inc w) (+ 2 w (get losses x 0))))) > options))
+
+(defn project-choice [{:keys [source options context exclusions structural bayes] :as bank}]
   (if-not context
     value/nothing
-    (loop [[x & more :as remaining] options reason {}]
+    (loop [[x & more :as remaining] (if (and bayes (or (:wins bank) (:losses bank))) (ranked bank) options) reason {}]
       (if (seq remaining)
-        (if-let [why (some #(when (covers? (:path context) %) %) (exclusions x))]
+        (if-let [why (some #(when (covers? (:path context) %) %)
+                           (if structural (concat (exclusions x) (get structural x)) (exclusions x)))]
           (recur more (merge reason why))
           {:context context :premise [source x]})
         ;; Resolve away this decision only after every option has a witness.
@@ -49,7 +64,7 @@
       (f))))
 
 ;; One propagator per choice. No propagator evaluates a sibling's alternatives.
-(defn activation [mode choices checks depth]
+(defn activation [mode choices checks depth closed?]
   (let [refs (mapv :cell choices)]
     (fn [[input] [trace & destinations] n]
       (let [{:keys [context premise exhausted]} (net/network-cell-strongest n input)
@@ -58,7 +73,7 @@
                                                jump status row)))
             reject (fn [support]
                      (if (empty? support)
-                       [(report 0 :unsatisfiable nil)]
+                       [(report 0 (if closed? :unsatisfiable :pending) nil)]
                        (let [i (last (keep-indexed #(when (contains? support %2) %1) refs))
                              owner (refs i)]
                          (assert (<= i depth))
@@ -79,40 +94,60 @@
               [(report 0 :searching nil)
                (msg/message (nth destinations (inc depth)) (->Context path child))]
               pending? [(report 0 :pending nil)]
-              :else [(report 0 :satisfied (mapv path refs))])))))))
+              :else (cond-> [(report 0 :satisfied (mapv path refs))]
+                      (= mode :combined)
+                      (into (map #(msg/message %1 (->Reward (path %2))) destinations refs))))))))))
 
-(defn install-path [origin mode q [n tasks logs] i]
-  (let [slice (-> q (half-domain 0 (quot i 2)) (half-domain 1 (mod i 2)))
-        choices (:choices slice)
+(defn initialize [mode origin ports j cell values]
+  (let [base (->Domain cell values (when (zero? j) (->Context {} origin)) {})
+        bank (if (= mode :combined) (assoc base :bayes true) base)]
+    (if-let [proofs (get ports cell)]
+      (let [blocked (reduce (fn [m {:keys [literals]}]
+                              (update m (literals cell) (fnil conj []) (dissoc literals cell)))
+                            {} proofs)]
+        (cm/cell-merge bank (->Structural blocked) net/empty-net))
+      bank)))
+
+(defn install-path [origin mode ports [n tasks logs] slice]
+  (let [choices (:choices slice)
         cells (mapv (fn [_] (ids/new-node-id)) choices)
         trace (ids/new-node-id)
         empty-log (->Trace 0 0 0 :searching nil)
         init (fn [g [j {:keys [cell values]}]]
-               (let [d (->Domain cell values (when (zero? j) (->Context {} origin)) {})]
+               (let [d (initialize mode origin ports j cell values)]
                  (nb/install-cell g (cells j) d (cm/strongest-value d g))))
         g (reduce init (nb/install-cell n trace empty-log empty-log) (map-indexed vector choices))
         wire (fn [[g ids] j]
                (let [[id next-g] ((prop/construct-propagator
-                                   ::choice (activation mode choices (:checks q) j)
+                                   ::choice (activation mode choices (:checks slice) j (:closed? slice))
                                    [(cells j)] (into [trace] (take (+ 2 j) cells))) g)]
                  [next-g (conj ids id)]))
         [wired ids] (reduce wire [g []] (range (count choices)))]
     [wired (conj tasks ids) (conj logs trace)]))
 
-(defn hard [root q mode run]
+(defn partitions [q]
+  (mapv #(-> q (half-domain 0 (quot % 2)) (half-domain 1 (mod % 2))) (range 4)))
+
+(defn run-paths [root q mode run slices]
   (let [origin (sit/initial (world/speculative root))
-        [n groups logs] (reduce (partial install-path origin mode q)
-                                [net/empty-net [] []] (range 4))
-        result (run (set (mapcat identity groups)) {:network n :tasks (mapv first groups) :budget 96})
+        ports (when (#{:structural :combined} mode)
+                (#'ddb/upstream (:program/net root) (:program/env root) (:choices q) (:relation q)))
+        [n groups logs] (reduce (partial install-path origin mode ports)
+                                [net/empty-net [] []] slices)
+        result (run (set (mapcat identity groups)) {:network n :tasks (mapv first groups) :budget (get q :activation-budget 96)})
         settled (runner/completed-network result)
         traces (mapv #(net/network-cell-content settled %) logs)]
     (assert (empty? (:failures result)))
     (assert (every? #(#{:satisfied :unsatisfiable :pending} (:status %)) traces))
-    {:answers (vec (keep :row traces))
+    {:rows (mapv :row traces)
+     :answers (vec (keep :row traces))
      :statuses (mapv :status traces)
      :tells (reduce + (map :tells traces))
      :exhausted (reduce + (map :exhausted traces))
      :jumps (reduce + (map :jumps traces))}))
+
+(defn hard [root q mode run]
+  (run-paths root q mode run (partitions q)))
 
 (defn test-projection []
   (let [d (->Domain :c [1 2] (->Context {:a 1 :b 2} nil) {})
@@ -154,4 +189,7 @@
           (flush))))))
 
 (test-projection)
-(hard-handlers #(main true (= "reverse" (last *command-line-args*)) compare-hard))
+(hard-handlers
+ #(if (= "hard" (nth *command-line-args* 2))
+    (main true (= "reverse" (last *command-line-args*)) compare-hard)
+    (load-file "dev/workers/combined.clj")))

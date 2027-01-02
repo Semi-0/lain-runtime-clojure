@@ -95,36 +95,48 @@
                "(define goal (= (* (* (- c 1) (- c 2)) (- c " n ")) (* 0 (+ a b))))")
    (vec (for [a [1 2] b [1 2]] [a b n]))])
 
+(defn fixture-for [kind n]
+  (case kind
+    :mixed (mixed n)
+    :credit [:credit "(domain a (range 1 2)) (domain b (range 1 4)) (domain c (range 1 3))
+                      (require (> (+ b c) 3))
+                      (define goal (= (+ (* 0 a) (* (- c 1) (- c 2))) (* 2 (- b 1))))"
+             [[1 2 3] [2 2 3]]]
+    :partial partial-fixture
+    :suite [:suite nil nil]
+    :functions (let [label #(symbol (str %1 "-" %2))]
+                 [kind
+                  (str "(define goal (= (c (b (a 5))) 0)) "
+                       (apply str
+                              (for [[f op size] [['a '+ 2] ['b '+ 2] ['c '- n]]
+                                    j (range 1 (inc size))]
+                                (str "(define " f " ((hypo-net '" (label f j)
+                                     ") [x] (" op " x " j "))) "))))
+                  (vec (for [a [1 2] b [1 2]]
+                         [(label 'a a) (label 'b b) (label 'c (+ 5 a b))]))])
+    :opposed [:opposed
+              "(domain a (range 1 4)) (domain b (range 1 4)) (domain c (range 1 2))
+               (define goal (= (+ (* (* (- a 2) (- a 4)) (* (- a 2) (- a 4))) (* (* (- b 1) (- b 3)) (* (- b 1) (- b 3))))
+                               (- 1 c)))"
+              [[2 1 1] [2 3 1] [4 1 1] [4 3 1]]]
+    :jump [:jump "(domain a (range 1 4)) (domain b (range 1 4)) (domain c (range 1 2))
+                 (define goal (> (+ a c) 9))" []]
+    :impossible [:impossible
+                 "(domain a (range 1 2)) (domain b (range 1 2)) (domain c (range 1 2))
+                  (define goal (> c 3))" []]
+    (:same :flip) (transfer kind n)
+    (problem kind n)))
+
 (let [[size workload rounds order] *command-line-args*
-      kind (keyword workload)
-      n (parse-long size)
-      fixture (case kind
-                :mixed (mixed n)
-                :functions (let [label #(symbol (str %1 "-" %2))]
-                             [kind
-                              (str "(define goal (= (c (b (a 5))) 0)) "
-                                   (apply str
-                                          (for [[f op size] [['a '+ 2] ['b '+ 2] ['c '- n]]
-                                                j (range 1 (inc size))]
-                                            (str "(define " f " ((hypo-net '" (label f j)
-                                                 ") [x] (" op " x " j "))) "))))
-                              (vec (for [a [1 2] b [1 2]]
-                                     [(label 'a a) (label 'b b) (label 'c (+ 5 a b))]))])
-                :opposed [:opposed
-                          "(domain a (range 1 4)) (domain b (range 1 4)) (domain c (range 1 2))
-                           (define goal (= (+ (* (* (- a 2) (- a 4)) (* (- a 2) (- a 4))) (* (* (- b 1) (- b 3)) (* (- b 1) (- b 3))))
-                                           (- 1 c)))"
-                          [[2 1 1] [2 3 1] [4 1 1] [4 3 1]]]
-                :jump [:jump "(domain a (range 1 4)) (domain b (range 1 4)) (domain c (range 1 2))
-                             (define goal (> (+ a c) 9))" []]
-                :impossible [:impossible
-                             "(domain a (range 1 2)) (domain b (range 1 2)) (domain c (range 1 2))
-                              (define goal (> c 3))" []]
-                (:same :flip) (transfer kind n)
-                (problem kind n))]
-  (with-redefs [fixtures [] partial-fixture fixture]
+      cases (if (= workload "batch")
+              [[:opposed 10] [:functions 10] [:impossible 10] [:same 10]
+               [:flip 10] [:mixed 10] [:jump 10] [:partial 3] [:triples 5]
+               [:chain 4] [:unsat 3] [:credit 10]]
+              [[(keyword workload) (parse-long size)]])
+      batch (mapv #(apply fixture-for %) (if (= order "reverse") (reverse cases) cases))]
+  (with-redefs [fixtures (pop batch) partial-fixture (peek batch)]
     (cond
-      (#{"cells" "hard"} rounds) (load-file "dev/workers/cells.clj")
+      (#{"cells" "hard" "combined" "stages"} rounds) (load-file "dev/workers/cells.clj")
       (#{"rank" "online"} rounds)
       (do (load-file "dev/workers/policies.clj")
           (if (= rounds "online")
