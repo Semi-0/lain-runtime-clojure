@@ -82,7 +82,7 @@
       (doseq [[key previous] installed]
         (when-not (= previous (indexed key))
           (throw (ex-info "An installed extension changed. Use (session:restart)." {:entry key}))))
-      (let [candidate (atom (assoc-in @session [:runtime/options :console-writer] nil))
+      (let [candidate (atom (update @session :runtime/options dissoc :console-writer :port-writer))
             additions (remove #(contains? installed (first %)) entries)]
         (doseq [[[type _] entry] additions]
           (case type
@@ -115,11 +115,12 @@
                :effects []}) {})
     (swap! session assoc :sequence/log (reset! holder (sequence-trace/journal)))))
 
-(defn open-project [{:keys [file console-writer libraries]}]
+(defn open-project [{:keys [file console-writer port-writer libraries]}]
   (let [entry (when file (.getCanonicalFile (io/file file)))
         root (if entry (.getParentFile entry) (.getCanonicalFile (io/file ".")))
         holder (atom nil)
         session (runtime/new-session {:console-writer console-writer
+                                      :port-writer port-writer
                                      :libraries (merge {"lain:sequence" (partial install-sequence! holder)
                                                  "lain:world" world-language/prepare!
                                                         "lain:reflection" install-reflection!

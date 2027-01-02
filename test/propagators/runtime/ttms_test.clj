@@ -82,3 +82,21 @@
       (is (= [12 5 21] (mapv :value @printed)))
       (is (= [7 5] (mapv #(sample s %) '[a b])))
       (finally (project/close! s)))))
+
+(deftest ports-follow-the-host-and-preserve-ttms-evidence
+  (let [terminal (atom [])
+        inline (atom [])
+        s (project/open-project {:console-writer #(swap! terminal conj %)
+                                 :port-writer #(swap! inline conj %)})]
+    (try
+      (submit s "(load-lain \"lain:ttms\") (define reading (port:in))
+                 (|> reading port:out) (console:out 5)")
+      (is (empty? @inline))
+      (submit s "(ttms:send reading 1 7)")
+      (submit s "(ttms:send reading 2 9)")
+      (is (= [5] (mapv :value @terminal)))
+      (is (= [[7 1 'reading] [9 2 'reading]]
+             (mapv (juxt :value :timestamp :source) @inline)))
+      (finally (project/close! s))))
+  (let [[_ printed] (series "(port:out 42)" [] [])]
+    (is (= [42] (mapv :value printed)))))

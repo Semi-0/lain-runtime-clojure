@@ -177,18 +177,18 @@
         new (:terminal/printed after)]
     (and (not (identical? old new))
          (some (fn [[[kind target input :as id] {:keys [cursor]}]]
-                 (and (= :terminal/console kind) (or (= cell target) (= cell input))
+                 (and (#{:terminal/console :terminal/port} kind) (or (= cell target) (= cell input))
                       (not= cursor (get-in old [id :cursor]))))
                new))))
 
-(defn- console-messages [network input target display]
+(defn- console-messages [network input target display kind]
   (let [v (input/payload network input)
         base (tms/distributed-base-value v)
         current (event/current base)
         nested? (event/event-content? base)
         events (if nested? (event/latest-facts base) (facts network input))
         request (fn [source epoch content]
-                  (let [id [:terminal/console target input source]]
+                  (let [id [kind target input source]]
                     (boundary/outbox-message [id epoch] {:boundary/effect true :boundary/id id
                                        :boundary/port :terminal :boundary/kind :terminal/print
                                        :boundary/payload content :boundary/epoch epoch})))]
@@ -204,10 +204,13 @@
                            (print-payload network v display))
                          :active? true))]))))
 
-(def console
-  (unary-stage 'console:out
+(defn- output-stage [name kind]
+  (unary-stage name
                (fn [network input target]
-                 (console-messages network input target identity))))
+                 (console-messages network input target identity kind))))
+
+(def console (output-stage 'console:out :terminal/console))
+(def port (output-stage 'port:out :terminal/port))
 
 (def echo
   (operator/operator-closure
@@ -226,7 +229,7 @@
               (fn [_ _ current]
                 (let [text (input/payload current message-id)]
                   (when-not (value/unusable? text)
-                    (console-messages current input input (constantly text)))))
+                    (console-messages current input input (constantly text) :terminal/console))))
               [input message-id] [out])
              prepared)]
         [installed [id] input]))}))
@@ -265,15 +268,16 @@
                                           (when (and (map? graph) (contains? graph :nodes))
                                             [(message target (drawing graph))])))))))]}))))}))
 
-(def console-input
+(defn- input-stage [name]
   (operator/operator-closure
-   {:name 'console:in
+   {:name name
     :static-installer
     (fn [n args out]
       (when (seq args)
-        (throw (ex-info "console:in expects no arguments" {})))
+        (throw (ex-info (str name " expects no arguments") {})))
       [(event/mark-protocol-cell (nb/ensure-cell n out) out) [] out])}))
 
 (def bindings
-  [['event:substitute substitute] ['console:in console-input] ['console:out console]
+  [['event:substitute substitute] ['console:in (input-stage 'console:in)] ['console:out console]
+   ['port:in (input-stage 'port:in)] ['port:out port]
    ['console:echo echo] ['visualize visualize]])

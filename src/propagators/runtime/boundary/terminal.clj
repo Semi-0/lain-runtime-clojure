@@ -10,7 +10,9 @@
         provenance (select-keys payload [:premise-epochs :event-dependencies :dependencies :conflict])
         timestamp (when source epoch)
         cursor [timestamp value active? premises provenance]
-        write-line (get-in state [:runtime/options :console-writer])]
+        options (:runtime/options state)
+        write-line (or (when (= :terminal/port (get id 0)) (:port-writer options))
+                       (:console-writer options))]
     ;; An effect can settle another network and drain a newer request before
     ;; the outer drain resumes. Compare revisions only within this output port.
     (if (or (nil? write-line) (and prior (not (event/later? epoch (:epoch prior)))))
