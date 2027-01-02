@@ -19,11 +19,13 @@
                 [live ordered])
         (first ordered)))))
 
+(def ^:dynamic *parallel-dispatch* nil)
+
 (defn local-search [root question policies]
   (let [n (:program/net root)
         env (:program/env root)
         choices (:choices question)
-        ports (generic/handlers #(generic/infer n env choices (:relation question)))
+        ports (generic/infer n env choices (:relation question))
         mode {:order policies :first? *first-only*}
         [wired groups [log]] (install-path (sit/initial (world/speculative root))
                                           mode ports [net/empty-net [] []] question)
@@ -59,7 +61,7 @@
                 by-cell (into {} (for [{:keys [policy cell]} (:choices q)] [cell (or policy target)]))
                 plans (into {} (for [id (distinct (vals by-cell))]
                                  [id (policy n (facts/base n id))]))]
-            (local-search root q (comp plans by-cell))))))))
+            (generic/handlers #((or *parallel-dispatch* local-search) root q (comp plans by-cell)))))))))
 
 (defn submit [s src]
   (let [r (with-redefs [ddb/handle-settle (fn [_ state _] {:state state})
@@ -165,6 +167,7 @@
       (finally (project/close! session) (shutdown-agents)))))
 
 (case (System/getenv "WIRED")
+  "parallel" (load-file "dev/workers/parallel.clj")
   "demo" (do (demo) (shutdown-agents))
   "extra" (load-file "dev/workers/wired_extra.clj")
   (run-suite))

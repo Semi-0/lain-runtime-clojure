@@ -19,8 +19,9 @@ if available()<20*1024:
 initial=swap()
 low=available()
 start=time.monotonic()
+cpus = 8 if os.environ.get("WIRED") == "parallel" else 3
 child=subprocess.Popen([os.environ['JVM'], '-Xms256m', '-Xmx1536m', '-XX:MaxDirectMemorySize=128m',
-                        '-XX:ActiveProcessorCount=3','-XX:+ExitOnOutOfMemoryError','-cp',os.environ['CP'],
+                        f'-XX:ActiveProcessorCount={cpus}','-XX:+ExitOnOutOfMemoryError','-cp',os.environ['CP'],
                         'clojure.main','dev/workers/scale.clj',*sys.argv[1:]])
 try:
     while child.poll() is None:
