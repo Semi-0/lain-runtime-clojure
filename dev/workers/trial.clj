@@ -100,7 +100,7 @@
                    (range) choices)))
     slice))
 
-(defn dag [root q {:keys [mode rank seed]}]
+(defn dag [root q {:keys [mode rank seed run-slice]}]
   ;; Each of the two first-wave propagators emits exactly one result, including
   ;; an empty proof vector. Each second-wave worker consumes both messages.
   (let [scope (Object.)
@@ -121,7 +121,9 @@
                                       messages)
                             proofs (if (seq packets) (certificates scope q packets) [])
                             ordered (reorder slice packets rank (+ (or seed 0) (* i 13)))]
-                        [(msg/message out (assoc (run-question root ordered proofs) :scope scope))]))))
+                        [(msg/message out (assoc (if run-slice
+                                                 (run-slice root ordered proofs packets i)
+                                                 (run-question root ordered proofs)) :scope scope))]))))
                 [id n] ((prop/construct-propagator ::shard step
                                                     (if first-wave? [] senders)
                                                     [(cells i)]) n)]

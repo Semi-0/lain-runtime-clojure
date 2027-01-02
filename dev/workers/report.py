@@ -13,7 +13,7 @@ measures = ('wall-ns', 'cpu-ns', 'bytes')
 records = defaultdict(list)
 
 def parse(row):
-    fields = re.findall(r':([a-z-]+) (:?[a-z]+|[0-9]+)', row)
+    fields = re.findall(r':([a-z-]+) (:?[a-z-]+|[0-9]+)', row)
     assert '{' + ', '.join(f':{k} {v}' for k, v in fields) + '}' == row, row
     return {k: v[1:] if v.startswith(':') else int(v) for k, v in fields}
 
@@ -36,8 +36,11 @@ def policies(paths):
                   *(round(median(r[k] for r in runs)/1e6, 2) for k in measures))
 
 
-if len(sys.argv) == 4 and sys.argv[1] == '--rank':
+if len(sys.argv) == 4 and sys.argv[1] in ('--rank', '--online'):
     modes = ['silent', 'relay', 'random', 'individual', 'conditional', 'repair']
+    if sys.argv[1] == '--online':
+        modes = modes[1:] + ['full', 'fractional', 'shuffle', 'live-full', 'live-frac',
+                             'merge-shuffle', 'merge-full', 'merge-frac']
     for idx, path in enumerate(sys.argv[2:]):
         rows = [parse(row) for row in Path(path).read_text().splitlines()]
         if idx == 0:
@@ -47,6 +50,11 @@ if len(sys.argv) == 4 and sys.argv[1] == '--rank':
             for mode in (modes if t % 2 == idx else modes[::-1])]
         for row in rows:
             records[row['mode']].append(row)
+    if sys.argv[1] == '--online':
+        for ref, test in [('live-full', 'merge-full'), ('live-frac', 'merge-frac'),
+                          ('shuffle', 'merge-shuffle')]:
+            for a, b in zip(records[ref], records[test]):
+                assert all(a[k] == b[k] for k in (*counts, 'second', 'trial')), (a, b)
     print("case mode tells wave2[min,max] conflicts prunes deliveries wall_ms cpu_ms MB")
     for mode in modes:
         runs = records[mode]

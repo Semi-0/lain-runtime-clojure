@@ -88,11 +88,24 @@
                "(define goal (test-value a b c))")
      (vec (for [a [1 2] b [1 2]] [a b (if (and (= kind :flip) (= a 2)) 1 n)]))]))
 
+(defn mixed [n]
+  ;; The predicate accepts 1, 2 and n. A separate observation rules out 1 and 2.
+  [:mixed (str "(domain a (range 1 2)) (domain b (range 1 2)) (domain c (range 1 " n ")) "
+               "(require (> c 2)) "
+               "(define goal (= (* (* (- c 1) (- c 2)) (- c " n ")) (* 0 (+ a b))))")
+   (vec (for [a [1 2] b [1 2]] [a b n]))])
+
 (let [[size workload rounds order] *command-line-args*
       kind (keyword workload)
-      fixture ((if (#{:same :flip} kind) transfer problem) kind (parse-long size))]
+      n (parse-long size)
+      fixture (case kind
+                :mixed (mixed n)
+                (:same :flip) (transfer kind n)
+                (problem kind n))]
   (with-redefs [fixtures [] partial-fixture fixture]
-    (if (= rounds "rank")
+    (if (#{"rank" "online"} rounds)
       (do (load-file "dev/workers/policies.clj")
-          (main true (= order "reverse") (resolve 'workers.trial/scaled-policies)))
+          (if (= rounds "online")
+            (load-file "dev/workers/online.clj")
+            (main true (= order "reverse") (resolve 'workers.trial/scaled-policies))))
       (main true (= order "reverse") (if (= rounds "screen") screen measure)))))
