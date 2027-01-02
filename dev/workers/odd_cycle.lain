@@ -1,0 +1,13 @@
+(load-lain "lain:ddb")
+
+(domain a (range 1 2))
+(domain b (range 1 2))
+(domain c (range 1 2))
+
+(require (= (+ a b) 3))
+(require (= (+ b c) 3))
+
+(define goal (= (+ c a) 3))
+
+(ddb:solve-all goal)
+(ddb:close goal)

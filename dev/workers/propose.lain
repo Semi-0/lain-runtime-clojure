@@ -1,0 +1,20 @@
+(load-lain "lain:ddb")
+(load-lain "lain:ttms")
+
+(define demand (console:in))
+
+(define advance
+  (network [previous pulse]
+    (+ previous pulse)))
+
+(define factor (ttms:init 1 0))
+
+(ttms:scan demand advance factor)
+
+(define target (ttms:init 12 0))
+
+(define goal (transform 3))
+
+(<-> goal target)
+
+(ddb:solve-all goal)
