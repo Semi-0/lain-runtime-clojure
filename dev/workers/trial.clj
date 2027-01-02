@@ -139,9 +139,11 @@
 
 (defn serial [_ {:keys [network tasks]}] (runner/run-network tasks network))
 
-(defn check [cases expected]
+(defn check
+  ([cases expected] (check cases expected #{(quote completed) (quote unsatisfiable)}))
+  ([cases expected statuses]
   (let [reports (map :report cases)]
-    (assert (every? #(#{'completed 'unsatisfiable} (:status %)) reports))
+    (assert (every? #(statuses (:status %)) reports))
     (assert (= (frequencies expected) (frequencies (mapcat :answers reports))))
     (let [lookup (for [{:keys [nogoods]} reports
                        {:keys [literals]} nogoods]
@@ -150,7 +152,7 @@
               proof lookup]
         (assert (not-every? (fn [[k v]] (= v (get (zipmap '[a b c] row) k))) proof))))
     (into {:delivered (reduce + (map :accepted cases))}
-          (for [k [:tells :recoveries :pruned]] [k (reduce + (map k reports))]))))
+          (for [k [:tells :recoveries :pruned]] [k (reduce + (map k reports))])))))
 
 (def ^com.sun.management.ThreadMXBean clock (ManagementFactory/getThreadMXBean))
 

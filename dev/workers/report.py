@@ -36,6 +36,28 @@ def policies(paths):
                   *(round(median(r[k] for r in runs)/1e6, 2) for k in measures))
 
 
+if len(sys.argv) == 4 and sys.argv[1] == '--rank':
+    modes = ['silent', 'relay', 'random', 'individual', 'conditional', 'repair']
+    for idx, path in enumerate(sys.argv[2:]):
+        rows = [parse(row) for row in Path(path).read_text().splitlines()]
+        if idx == 0:
+            case = rows[0]['case']
+        assert [(r['case'], r['trial'], r['mode']) for r in rows] == [
+            (case, t + 100 * idx, mode) for t in range(1, 5)
+            for mode in (modes if t % 2 == idx else modes[::-1])]
+        for row in rows:
+            records[row['mode']].append(row)
+    print("case mode tells wave2[min,max] conflicts prunes deliveries wall_ms cpu_ms MB")
+    for mode in modes:
+        runs = records[mode]
+        second = [r['second'] for r in runs]
+        print(case, mode, median(r['tells'] for r in runs),
+              f'{median(second)}[{min(second)},{max(second)}]',
+              *(median(r[k] for r in runs) for k in counts[1:]),
+              *(round(median(r[k] for r in runs)/1e6, 2) for k in measures))
+    sys.exit(0)
+
+
 if len(sys.argv) == 4 and sys.argv[1] == '--policies':
     policies(sys.argv[2:])
     sys.exit(0)

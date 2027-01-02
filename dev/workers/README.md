@@ -254,3 +254,5 @@ partial concurrent relay 26 2 16 4 162.83 [160.05,163.54] 292.32 476.11
 ```
 
 See [scaling to 10, 15 and 20 alternatives](scaling.md) for guarded runs and the structural fallback.
+
+See [concurrent candidate ranking](ranking.md) for first-answer and exhaustive comparisons.

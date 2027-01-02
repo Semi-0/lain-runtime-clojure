@@ -81,7 +81,18 @@
           out (execute root q :relay parallel)]
       (emit :relay (mapv - (counters threads) start) out))))
 
+(defn transfer [kind n]
+  (let [delta (if (= kind :flip) (dec n) 0)]
+    [kind (str "(domain a (range 1 2)) (domain b (range 1 2)) (domain c (range 1 " n ")) "
+               "(define test-value (network [x y z] (= z (+ (* 0 y) (- " n " (* (- x 1) " delta ")))))) "
+               "(define goal (test-value a b c))")
+     (vec (for [a [1 2] b [1 2]] [a b (if (and (= kind :flip) (= a 2)) 1 n)]))]))
+
 (let [[size workload rounds order] *command-line-args*
-      fixture (problem (keyword workload) (parse-long size))]
+      kind (keyword workload)
+      fixture ((if (#{:same :flip} kind) transfer problem) kind (parse-long size))]
   (with-redefs [fixtures [] partial-fixture fixture]
-    (main true (= order "reverse") (if (= rounds "screen") screen measure))))
+    (if (= rounds "rank")
+      (do (load-file "dev/workers/policies.clj")
+          (main true (= order "reverse") (resolve 'workers.trial/scaled-policies)))
+      (main true (= order "reverse") (if (= rounds "screen") screen measure)))))
