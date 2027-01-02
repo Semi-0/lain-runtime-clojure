@@ -252,3 +252,5 @@ partial serial relay 26 2 16 4 283.88 [280.78,289.05] 281.03 475.93
 partial concurrent silent 28 4 14 0 163.84 [157.43,167.38] 298.12 486.75
 partial concurrent relay 26 2 16 4 162.83 [160.05,163.54] 292.32 476.11
 ```
+
+See [scaling to 10, 15 and 20 alternatives](scaling.md) for guarded runs and the structural fallback.
