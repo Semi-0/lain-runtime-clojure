@@ -145,4 +145,6 @@
      (assert (= b1 (cm/cell-merge b1 v net/empty-net)))
      (assert (= 1 (:value (select-value b))))
      (assert (= 2 (:value (cm/strongest-value b1 net/empty-net)))))
-   (main true (= "reverse" (last *command-line-args*)) benchmark-cells)))
+   (if (= "hard" (nth *command-line-args* 2))
+     (load-file "dev/workers/hard.clj")
+     (main true (= "reverse" (last *command-line-args*)) benchmark-cells))))

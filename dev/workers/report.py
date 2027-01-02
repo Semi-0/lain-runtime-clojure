@@ -36,8 +36,9 @@ def policies(paths):
                   *(round(median(r[k] for r in runs)/1e6, 2) for k in measures))
 
 
-if len(sys.argv) == 4 and sys.argv[1] == '--cells':
-    modes = ['relay', 'local', 'peer', 'ties']
+if len(sys.argv) == 4 and sys.argv[1] in ('--cells', '--hard'):
+    hard = sys.argv[1] == '--hard'
+    modes = ['relay', 'prefix', 'hard'] if hard else ['relay', 'local', 'peer', 'ties']
     for idx, path in enumerate(sys.argv[2:]):
         rows = [parse(row) for row in Path(path).read_text().splitlines()]
         if idx == 0:
@@ -47,6 +48,20 @@ if len(sys.argv) == 4 and sys.argv[1] == '--cells':
             for mode in (modes if t % 2 == idx else modes[::-1])]
         for row in rows:
             records[row['mode']].append(row)
+    if hard:
+        print("case mode status tells exhaustions jumps wall_ms[min,max] cpu_ms MB")
+        for mode in modes:
+            runs = records[mode]
+            signature = {(r['status'], r['tells'], r.get('exhausted', '-'), r.get('jumps', '-'))
+                         for r in runs}
+            assert len(signature) == 1
+            status, tells, exhausted, jumps = signature.pop()
+            assert status == records['relay'][0]['status']
+            wall = [r['wall-ns']/1e6 for r in runs]
+            print(case, mode, status, tells, exhausted, jumps,
+                  f'{median(wall):.2f}[{min(wall):.2f},{max(wall):.2f}]',
+                  *(round(median(r[k] for r in runs)/1e6, 2) for k in measures[1:]))
+        sys.exit(0)
     print("case mode statuses verified_partitions/32 tells[min,max] wall_ms cpu_ms MB")
     for mode in modes:
         runs = records[mode]

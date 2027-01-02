@@ -260,3 +260,5 @@ See [concurrent candidate ranking](ranking.md) for first-answer and exhaustive c
 See [Bayesian scoring at cell merge](online.md) for split penalties, strongest selection and matched controls.
 
 See [autonomous choice cells](cells.md) for a separate experiment without shared nogoods or a central search procedure.
+
+See [cell-local exclusion and upstream exhaustion](hard.md) for proof-based feedback without inter-worker sharing.

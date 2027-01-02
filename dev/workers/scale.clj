@@ -115,6 +115,8 @@
                            (define goal (= (+ (* (* (- a 2) (- a 4)) (* (- a 2) (- a 4))) (* (* (- b 1) (- b 3)) (* (- b 1) (- b 3))))
                                            (- 1 c)))"
                           [[2 1 1] [2 3 1] [4 1 1] [4 3 1]]]
+                :jump [:jump "(domain a (range 1 4)) (domain b (range 1 4)) (domain c (range 1 2))
+                             (define goal (> (+ a c) 9))" []]
                 :impossible [:impossible
                              "(domain a (range 1 2)) (domain b (range 1 2)) (domain c (range 1 2))
                               (define goal (> c 3))" []]
@@ -122,7 +124,7 @@
                 (problem kind n))]
   (with-redefs [fixtures [] partial-fixture fixture]
     (cond
-      (= "cells" rounds) (load-file "dev/workers/cells.clj")
+      (#{"cells" "hard"} rounds) (load-file "dev/workers/cells.clj")
       (#{"rank" "online"} rounds)
       (do (load-file "dev/workers/policies.clj")
           (if (= rounds "online")
