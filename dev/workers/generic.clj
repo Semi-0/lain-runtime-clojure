@@ -27,11 +27,13 @@
 (defn compatible? [a b]
   (every? (fn [[k v]] (= v (get b k v))) a))
 
+(def ^:dynamic *pair-budget* 4096)
+
 (defmulti lift (fn [_ x y] [(class x) (class y)]))
 (defmethod lift :default [f x y] (f x y))
 (defmethod lift [Possible Possible] [f x y]
   (let [a (:by-support x) b (:by-support y)]
-    (check (<= (* (count a) (count b)) 4096))
+    (check (<= (* (count a) (count b)) *pair-budget*))
     (->Possible
      (into {} (for [[s v] a [t w] b :when (compatible? s t)]
                 [(merge s t) (lift f v w)])))))

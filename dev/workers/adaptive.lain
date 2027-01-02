@@ -1,0 +1,13 @@
+;; Accept three domain sizes, a work threshold and available slots.
+;; Return the largest choice axis, or leave this question intact.
+(define plan-partition
+  (network [a b c budget workers]
+    (define larger
+      (data:pick (>= a b) 0 1))
+
+    (define largest
+      (data:pick (>= (data:pick (= larger 0) a b) c) larger 2))
+
+    (data:pick (> workers 1)
+               (data:pick (> (* (* a b) c) budget) largest 'stay)
+               'stay)))

@@ -6,8 +6,8 @@
   (for [a [0 1] b [0 1] c [0 1]]
     (-> q (half-domain 0 a) (half-domain 1 b) (half-domain 2 c))))
 
-(defn sharded [pool width root q policies]
-  (let [outputs (vec (repeatedly 8 ids/new-node-id))
+(defn run-slices [pool width root slices policies]
+  (let [outputs (vec (repeatedly (count slices) ids/new-node-id))
         install (fn [[network tasks] [id slice]]
                   (let [step (fn [_ _ _]
                                [(msg/message id
@@ -16,7 +16,7 @@
                         [pid g] ((prop/construct-propagator ::solve step [] [id]) network)]
                     [g (conj tasks pid)]))
         [g tasks] (reduce install [(nb/install-cells outputs) []]
-                          (map vector outputs (octants q)))
+                          (map vector outputs slices))
         result ((concurrent/runner pool width (set tasks)) {:network g :tasks tasks})
         _ (assert (and (= :completed (:status result)) (empty? (:failures result)))
                   (:error result))
@@ -27,6 +27,9 @@
     {:answers (vec (mapcat :answers parts))
      :tells (reduce + (map :tells parts))
      :threads (count (set (map :thread parts)))}))
+
+(defn sharded [pool width root q policies]
+  (run-slices pool width root (octants q) policies))
 
 (defn pool-info [width]
   (let [pool (Executors/newFixedThreadPool width)
@@ -70,7 +73,9 @@
            (measure-width pools root kind n answers strategy trial 0)))))
     (assert (= snapshot (topology)))))
 
-(let [[size workload _ order strategy] *command-line-args*
+(if (#{"network" "adaptive" "indexed"} (nth *command-line-args* 4 nil))
+  (load-file "dev/workers/within.clj")
+  (let [[size workload _ order strategy] *command-line-args*
       session (project/open-project {})
       pools (into {} (map #(vector % (pool-info %)) [1 2 4 8]))]
   (try
@@ -84,4 +89,4 @@
     (finally
       (doseq [[pool _] (vals pools)] (.shutdownNow ^ThreadPoolExecutor pool))
       (project/close! session)
-      (shutdown-agents))))
+      (shutdown-agents)))))
