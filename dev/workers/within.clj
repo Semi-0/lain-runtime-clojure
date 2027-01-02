@@ -1,7 +1,9 @@
 (in-ns 'workers.trial)
 
 ;; Preference and tentative coordinates belong to this immutable snapshot.
-(def async? (= "async" (nth *command-line-args* 4 nil)))
+(def mode (nth *command-line-args* 4 nil))
+(def async? (boolean (#{"async" "stale"} mode)))
+(def ^:dynamic *reused* nil)
 (defrecord Preference [ranks])
 (defrecord Coordinate [axis candidate tag])
 (defrecord Answers [rows])
@@ -145,12 +147,34 @@
                         (and (= b other) (not= id pid) (not= worker thread)
                              (< (max start t) (min end u)))) events))) events)))
 
+;; Only a fixed, closed question with shrinking support sets. Forward
+;; images of supersets and their reverse projections remain upper bounds.
+(defn reusable-domain? [kinds id {dest :id incoming :value} n]
+  (when (and (= :constraint (kinds id))
+             (or (instance? workers.generic.Restrict incoming)
+                 (instance? workers.generic.Possible incoming)))
+    (let [old (net/network-cell-content n dest)]
+      (when (and (instance? workers.generic.Domain old) (:current old))
+        (when *reused* (swap! *reused* inc))
+        true))))
+
 (defn drive-one [pool width root q policies]
   (binding [generic/*pair-budget* 8192]
     (let [[g ready kinds log goal] (same-graph root q policies)
-          run #(((if async? concurrent/async-runner concurrent/runner) pool width (set (keys kinds)))
+          certified (set (keys kinds))
+          drive (case mode
+                  "stale" (concurrent/async-runner pool width certified
+                              {:reusable? (partial reusable-domain? kinds)})
+                  "async" (concurrent/async-runner pool width certified)
+                  (concurrent/runner pool width certified))
+          run #(drive
                 {:network g :tasks (mapv first ready)} 10000)
-          result (if *events* (traced-run kinds run) (run))]
+          result (if *events*
+                   (binding [*reused* (atom 0)]
+                     (let [out (traced-run kinds run)]
+                       (binding [*out* *err*] (println "reused" @*reused*))
+                       out))
+                   (run))]
       (when-let [err (:error result)] (throw err))
       (assert (and (= :completed (:status result)) (empty? (:failures result))))
       (let [settled (:network result)

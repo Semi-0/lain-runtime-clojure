@@ -1,0 +1,386 @@
+reuse 10-forward peak-MiB 494.0 swap-out-MiB 0.0
+reuse 10-reverse peak-MiB 497.1 swap-out-MiB 0.0
+reuse 15-forward peak-MiB 568.5 swap-out-MiB 0.0
+reuse 15-reverse peak-MiB 547.6 swap-out-MiB 0.0
+reuse 20-forward peak-MiB 588.6 swap-out-MiB 0.0
+reuse 20-reverse peak-MiB 635.1 swap-out-MiB 0.0
+strict 10-forward peak-MiB 503.5 swap-out-MiB 0.0
+strict 10-reverse peak-MiB 479.8 swap-out-MiB 0.0
+strict 15-forward peak-MiB 562.9 swap-out-MiB 0.0
+strict 15-reverse peak-MiB 571.7 swap-out-MiB 0.0
+strict 20-forward peak-MiB 638.8 swap-out-MiB 0.0
+strict 20-reverse peak-MiB 616.2 swap-out-MiB 0.0
+fifo 10-forward peak-MiB 480.3 swap-out-MiB 0.0
+fifo 10-reverse peak-MiB 503.4 swap-out-MiB 0.0
+fifo 15-forward peak-MiB 527.9 swap-out-MiB 0.0
+fifo 15-reverse peak-MiB 554.9 swap-out-MiB 0.0
+fifo 20-forward peak-MiB 449.7 swap-out-MiB 0.0
+fifo 20-reverse peak-MiB 544.3 swap-out-MiB 0.0
+indexed 10-forward peak-MiB 508.1 swap-out-MiB 0.0
+indexed 10-reverse peak-MiB 510.7 swap-out-MiB 0.0
+indexed 15-forward peak-MiB 544.3 swap-out-MiB 0.0
+indexed 15-reverse peak-MiB 596.6 swap-out-MiB 0.0
+indexed 20-forward peak-MiB 638.4 swap-out-MiB 0.0
+indexed 20-reverse peak-MiB 695.7 swap-out-MiB 0.0
+N case workers mode median-ms CPU-ms allocated-MB tells answers Q1-ms Q3-ms
+10 chain 1 fifo 28.041 27.416 34.4 3.0 1.0 26.904 32.246
+10 chain 1 indexed 34.734 32.832 41.637 3.0 1.0 31.184 35.932
+10 chain 1 reuse 41.594 34.943 35.786 3.0 1.0 39.547 41.735
+10 chain 1 strict 39.017 33.651 35.698 3.0 1.0 36.299 42.573
+10 chain 2 fifo 36.421 38.628 35.468 3.0 1.0 32.158 39.218
+10 chain 2 indexed 32.163 46.001 41.835 3.0 1.0 31.181 34.528
+10 chain 2 reuse 62.652 82.827 44.386 3.0 1.0 61.97 62.758
+10 chain 2 strict 46.052 59.403 43.886 3.0 1.0 35.558 56.17
+10 chain 4 fifo 33.732 34.758 35.47 3.0 1.0 31.932 40.421
+10 chain 4 indexed 35.006 60.718 41.837 3.0 1.0 34.555 36.558
+10 chain 4 reuse 56.451 73.972 45.6 3.0 1.0 35.212 65.349
+10 chain 4 strict 36.106 61.582 44.07 3.0 1.0 29.842 51.075
+10 chain 8 fifo 32.263 33.298 35.492 3.0 1.0 30.961 34.285
+10 chain 8 indexed 32.79 63.776 41.838 3.0 1.0 31.796 34.478
+10 chain 8 reuse 33.225 62.303 44.764 3.0 1.0 26.808 45.373
+10 chain 8 strict 44.424 67.886 44.491 3.0 1.0 39.707 64.397
+10 triples 1 fifo 19.073 17.256 22.496 12.0 4.0 16.59 23.465
+10 triples 1 indexed 24.904 24.761 29.933 12.0 4.0 23.328 28.022
+10 triples 1 reuse 48.16 39.15 26.211 12.0 4.0 43.206 55.312
+10 triples 1 strict 61.353 53.695 26.185 12.0 4.0 58.111 71.418
+10 triples 2 fifo 37.852 38.68 26.643 12.0 4.0 35.11 46.837
+10 triples 2 indexed 37.72 46.684 30.134 12.0 4.0 34.623 39.519
+10 triples 2 reuse 34.191 52.956 29.716 12.0 4.0 33.465 36.12
+10 triples 2 strict 43.772 66.103 34.337 12.0 4.0 39.318 45.182
+10 triples 4 fifo 39.029 42.865 28.425 12.0 4.0 30.682 43.104
+10 triples 4 indexed 16.185 32.274 30.135 12.0 4.0 13.39 32.744
+10 triples 4 reuse 32.154 61.544 30.09 12.0 4.0 27.391 41.838
+10 triples 4 strict 26.36 50.273 31.843 12.0 4.0 21.432 45.367
+10 triples 8 fifo 31.128 41.861 28.75 12.0 4.0 30.414 32.796
+10 triples 8 indexed 16.03 41.219 30.132 12.0 4.0 12.622 19.433
+10 triples 8 reuse 32.419 67.095 33.741 12.0 4.0 27.356 32.965
+10 triples 8 strict 28.554 62.359 34.825 12.0 4.0 22.16 37.974
+10 unsat 1 fifo 4.342 4.336 3.972 0.0 0.0 3.93 4.678
+10 unsat 1 indexed 9.661 9.488 10.49 8.0 0.0 8.019 11.012
+10 unsat 1 reuse 13.486 11.026 4.738 0.0 0.0 8.928 15.416
+10 unsat 1 strict 11.625 10.45 4.732 0.0 0.0 4.421 14.965
+10 unsat 2 fifo 9.523 9.294 4.609 0.0 0.0 7.866 10.56
+10 unsat 2 indexed 14.081 18.622 10.698 8.0 0.0 11.681 18.849
+10 unsat 2 reuse 8.373 10.743 4.793 0.0 0.0 6.463 10.05
+10 unsat 2 strict 7.353 9.38 4.69 0.0 0.0 5.26 10.13
+10 unsat 4 fifo 8.29 9.818 4.95 0.0 0.0 6.814 8.609
+10 unsat 4 indexed 10.089 20.575 10.693 8.0 0.0 7.579 11.454
+10 unsat 4 reuse 9.135 13.025 5.211 0.0 0.0 4.822 11.509
+10 unsat 4 strict 6.469 11.51 5.553 0.0 0.0 4.669 9.482
+10 unsat 8 fifo 6.426 8.714 4.663 0.0 0.0 5.616 7.427
+10 unsat 8 indexed 6.018 20.689 10.689 8.0 0.0 4.78 7.806
+10 unsat 8 reuse 7.04 12.96 5.82 0.0 0.0 5.81 9.144
+10 unsat 8 strict 7.412 14.819 5.772 0.0 0.0 4.874 12.405
+15 chain 1 fifo 64.22 62.802 93.017 3.0 1.0 63.423 65.251
+15 chain 1 indexed 70.704 69.001 105.61 3.0 1.0 68.542 77.069
+15 chain 1 reuse 75.455 71.98 94.282 3.0 1.0 68.287 80.059
+15 chain 1 strict 79.639 73.256 94.364 3.0 1.0 76.28 83.322
+15 chain 2 fifo 83.827 97.93 94.084 3.0 1.0 82.661 85.317
+15 chain 2 indexed 62.756 98.544 105.814 3.0 1.0 57.198 64.553
+15 chain 2 reuse 59.027 86.026 104.116 3.0 1.0 56.36 63.987
+15 chain 2 strict 69.677 103.393 126.488 3.0 1.0 66.186 74.078
+15 chain 4 fifo 72.21 71.377 94.083 3.0 1.0 70.247 74.124
+15 chain 4 indexed 46.456 104.95 105.814 3.0 1.0 34.833 56.103
+15 chain 4 reuse 48.847 101.304 104.92 3.0 1.0 44.48 52.28
+15 chain 4 strict 57.333 136.813 132.195 3.0 1.0 53.387 70.182
+15 chain 8 fifo 67.866 70.224 94.107 3.0 1.0 65.06 70.505
+15 chain 8 indexed 38.701 125.703 105.811 3.0 1.0 37.443 41.576
+15 chain 8 reuse 55.264 116.509 110.095 3.0 1.0 46.091 72.405
+15 chain 8 strict 69.234 125.371 109.707 3.0 1.0 60.462 77.703
+15 triples 1 fifo 43.052 39.977 60.35 24.0 8.0 38.641 57.051
+15 triples 1 indexed 48.757 46.944 72.237 24.0 8.0 47.461 51.592
+15 triples 1 reuse 65.372 59.536 66.565 24.0 8.0 62.277 72.647
+15 triples 1 strict 74.323 64.057 66.65 24.0 8.0 60.757 84.15
+15 triples 2 fifo 85.899 99.834 69.72 24.0 8.0 82.151 89.843
+15 triples 2 indexed 36.298 50.715 72.436 24.0 8.0 33.861 40.87
+15 triples 2 reuse 67.013 97.689 76.605 24.0 8.0 60.627 80.666
+15 triples 2 strict 55.681 86.903 72.243 24.0 8.0 51.811 66.938
+15 triples 4 fifo 73.265 92.834 71.652 24.0 8.0 72.682 91.882
+15 triples 4 indexed 39.887 93.364 72.447 24.0 8.0 37.758 43.478
+15 triples 4 reuse 59.055 101.592 75.879 24.0 8.0 48.417 73.359
+15 triples 4 strict 58.517 103.988 81.012 24.0 8.0 51.441 65.249
+15 triples 8 fifo 70.766 99.962 72.787 24.0 8.0 57.536 82.743
+15 triples 8 indexed 23.612 87.483 72.45 24.0 8.0 22.223 27.57
+15 triples 8 reuse 59.177 119.419 82.403 24.0 8.0 52.359 69.181
+15 triples 8 strict 55.53 100.849 77.327 24.0 8.0 53.177 55.805
+15 unsat 1 fifo 5.677 5.412 6.155 0.0 0.0 4.814 6.064
+15 unsat 1 indexed 11.994 11.991 14.731 8.0 0.0 10.115 15.058
+15 unsat 1 reuse 17.043 13.859 6.908 0.0 0.0 10.105 20.776
+15 unsat 1 strict 13.275 10.39 6.951 0.0 0.0 9.479 15.956
+15 unsat 2 fifo 9.286 10.219 6.795 0.0 0.0 8.956 10.857
+15 unsat 2 indexed 17.205 22.233 14.925 8.0 0.0 14.009 18.903
+15 unsat 2 reuse 9.744 11.674 7.453 0.0 0.0 8.287 11.041
+15 unsat 2 strict 9.176 11.951 7.693 0.0 0.0 7.322 11.389
+15 unsat 4 fifo 9.117 11.497 7.798 0.0 0.0 7.851 11.375
+15 unsat 4 indexed 10.465 27.298 14.931 8.0 0.0 8.734 12.449
+15 unsat 4 reuse 8.89 14.491 7.943 0.0 0.0 7.967 19.057
+15 unsat 4 strict 8.118 14.483 8.528 0.0 0.0 5.824 11.721
+15 unsat 8 fifo 7.903 10.218 6.889 0.0 0.0 6.495 8.908
+15 unsat 8 indexed 7.864 25.722 14.934 8.0 0.0 5.696 8.457
+15 unsat 8 reuse 9.13 15.953 8.664 0.0 0.0 7.633 12.391
+15 unsat 8 strict 9.332 16.065 8.631 0.0 0.0 5.977 12.145
+20 chain 1 fifo 127.689 124.524 207.165 3.0 1.0 125.167 129.224
+20 chain 1 indexed 148.256 146.484 233.648 3.0 1.0 141.893 151.67
+20 chain 1 reuse 150.627 143.602 208.822 3.0 1.0 148.694 152.083
+20 chain 1 strict 145.486 136.947 208.434 3.0 1.0 144.068 146.628
+20 chain 2 fifo 114.683 134.116 208.231 3.0 1.0 113.028 148.529
+20 chain 2 indexed 83.327 147.462 233.848 3.0 1.0 82.65 85.236
+20 chain 2 reuse 103.758 164.685 221.436 3.0 1.0 101.64 133.104
+20 chain 2 strict 106.273 172.249 245.423 3.0 1.0 98.822 109.933
+20 chain 4 fifo 137.588 136.692 208.23 3.0 1.0 136.243 143.853
+20 chain 4 indexed 72.512 184.351 233.847 3.0 1.0 68.31 80.222
+20 chain 4 reuse 102.928 224.812 221.286 3.0 1.0 99.499 121.097
+20 chain 4 strict 98.032 213.175 219.844 3.0 1.0 91.585 110.981
+20 chain 8 fifo 135.4 134.901 208.251 3.0 1.0 131.669 139.123
+20 chain 8 indexed 56.492 216.491 233.844 3.0 1.0 50.132 60.203
+20 chain 8 reuse 97.266 247.296 227.103 3.0 1.0 89.342 111.113
+20 chain 8 strict 93.633 226.917 227.468 3.0 1.0 86.196 101.131
+20 triples 1 fifo 77.943 76.712 122.111 36.0 12.0 77.743 79.997
+20 triples 1 indexed 93.364 90.588 148.9 35.0 12.0 89.433 97.433
+20 triples 1 reuse 105.707 98.284 130.737 36.0 12.0 105.399 120.844
+20 triples 1 strict 112.267 102.587 130.55 36.0 12.0 94.693 137.046
+20 triples 2 fifo 131.611 145.195 134.146 36.0 12.0 108.424 143.667
+20 triples 2 indexed 63.545 95.899 149.125 35.0 12.0 61.726 90.328
+20 triples 2 reuse 92.981 141.291 140.528 36.0 12.0 86.1 97.983
+20 triples 2 strict 92.711 142.924 139.884 36.0 12.0 84.282 99.381
+20 triples 4 fifo 135.162 184.076 139.021 36.0 12.0 121.512 138.43
+20 triples 4 indexed 62.54 141.136 149.094 35.0 12.0 57.906 67.83
+20 triples 4 reuse 115.199 191.859 155.856 36.0 12.0 106.899 212.109
+20 triples 4 strict 103.248 171.13 156.062 36.0 12.0 82.154 106.458
+20 triples 8 fifo 113.613 162.486 143.686 36.0 12.0 111.426 122.513
+20 triples 8 indexed 35.034 141.14 149.101 35.0 12.0 33.458 35.599
+20 triples 8 reuse 120.774 184.711 150.927 36.0 12.0 103.099 190.052
+20 triples 8 strict 107.012 194.521 157.89 36.0 12.0 101.182 119.499
+20 unsat 1 fifo 6.836 6.818 9.602 0.0 0.0 5.942 7.675
+20 unsat 1 indexed 25.16 24.979 20.94 8.0 0.0 17.36 27.905
+20 unsat 1 reuse 13.881 12.825 10.367 0.0 0.0 9.711 21.673
+20 unsat 1 strict 14.823 13.112 10.35 0.0 0.0 11.035 19.213
+20 unsat 2 fifo 12.185 13.376 10.239 0.0 0.0 9.077 14.274
+20 unsat 2 indexed 16.429 23.584 21.141 8.0 0.0 11.968 22.818
+20 unsat 2 reuse 9.516 13.377 11.712 0.0 0.0 7.235 11.927
+20 unsat 2 strict 10.662 13.942 10.694 0.0 0.0 5.672 13.987
+20 unsat 4 fifo 11.308 14.653 12.506 0.0 0.0 10.276 12.609
+20 unsat 4 indexed 13.702 28.137 21.145 8.0 0.0 12.261 16.685
+20 unsat 4 reuse 12.016 16.977 13.179 0.0 0.0 8.582 12.845
+20 unsat 4 strict 10.316 16.369 12.987 0.0 0.0 7.215 11.853
+20 unsat 8 fifo 10.251 12.371 10.402 0.0 0.0 8.594 12.147
+20 unsat 8 indexed 7.525 24.967 21.141 8.0 0.0 6.373 9.269
+20 unsat 8 reuse 10.936 19.586 13.505 0.0 0.0 10.099 11.98
+20 unsat 8 strict 9.443 16.25 13.224 0.0 0.0 8.572 12.266
+N case workers mode order domain-merge-attempts threads full-retries message-reuses
+10 chain 1 fifo forward 27 1 0 0
+10 chain 1 fifo reverse 27 1 0 0
+10 chain 1 reuse forward 27 1 0 0
+10 chain 1 reuse reverse 27 1 0 0
+10 chain 1 strict forward 27 1 0 0
+10 chain 1 strict reverse 27 1 0 0
+10 chain 2 fifo forward 27 1 0 0
+10 chain 2 fifo reverse 27 1 0 0
+10 chain 2 reuse forward 45 2 1 1
+10 chain 2 reuse reverse 45 2 1 2
+10 chain 2 strict forward 45 2 3 0
+10 chain 2 strict reverse 46 2 2 0
+10 chain 4 fifo forward 27 1 0 0
+10 chain 4 fifo reverse 27 1 0 0
+10 chain 4 reuse forward 48 4 3 4
+10 chain 4 reuse reverse 45 4 2 2
+10 chain 4 strict forward 53 4 8 0
+10 chain 4 strict reverse 54 4 11 0
+10 chain 8 fifo forward 27 1 0 0
+10 chain 8 fifo reverse 27 1 0 0
+10 chain 8 reuse forward 49 8 5 4
+10 chain 8 reuse reverse 52 8 5 5
+10 chain 8 strict forward 43 8 9 0
+10 chain 8 strict reverse 48 8 8 0
+10 triples 1 fifo forward 81 1 0 0
+10 triples 1 fifo reverse 81 1 0 0
+10 triples 1 reuse forward 81 1 0 0
+10 triples 1 reuse reverse 81 1 0 0
+10 triples 1 strict forward 81 1 0 0
+10 triples 1 strict reverse 81 1 0 0
+10 triples 2 fifo forward 81 1 0 0
+10 triples 2 fifo reverse 81 1 0 0
+10 triples 2 reuse forward 103 2 5 4
+10 triples 2 reuse reverse 103 2 3 5
+10 triples 2 strict forward 104 2 7 0
+10 triples 2 strict reverse 106 2 9 0
+10 triples 4 fifo forward 81 1 0 0
+10 triples 4 fifo reverse 81 1 0 0
+10 triples 4 reuse forward 100 4 12 12
+10 triples 4 reuse reverse 117 4 5 17
+10 triples 4 strict forward 116 4 22 0
+10 triples 4 strict reverse 115 4 15 0
+10 triples 8 fifo forward 81 1 0 0
+10 triples 8 fifo reverse 81 1 0 0
+10 triples 8 reuse forward 128 8 16 30
+10 triples 8 reuse reverse 128 8 23 26
+10 triples 8 strict forward 125 8 41 0
+10 triples 8 strict reverse 131 8 37 0
+10 unsat 1 fifo forward 15 1 0 0
+10 unsat 1 fifo reverse 15 1 0 0
+10 unsat 1 reuse forward 15 1 0 0
+10 unsat 1 reuse reverse 15 1 0 0
+10 unsat 1 strict forward 15 1 0 0
+10 unsat 1 strict reverse 15 1 0 0
+10 unsat 2 fifo forward 15 1 0 0
+10 unsat 2 fifo reverse 15 1 0 0
+10 unsat 2 reuse forward 15 2 0 1
+10 unsat 2 reuse reverse 15 2 0 1
+10 unsat 2 strict forward 15 2 0 0
+10 unsat 2 strict reverse 14 2 0 0
+10 unsat 4 fifo forward 15 1 0 0
+10 unsat 4 fifo reverse 15 1 0 0
+10 unsat 4 reuse forward 18 4 0 2
+10 unsat 4 reuse reverse 21 4 1 3
+10 unsat 4 strict forward 22 4 5 0
+10 unsat 4 strict reverse 19 4 4 0
+10 unsat 8 fifo forward 15 1 0 0
+10 unsat 8 fifo reverse 15 1 0 0
+10 unsat 8 reuse forward 20 7 1 3
+10 unsat 8 reuse reverse 21 7 2 5
+10 unsat 8 strict forward 22 8 7 0
+10 unsat 8 strict reverse 18 8 3 0
+15 chain 1 fifo forward 27 1 0 0
+15 chain 1 fifo reverse 27 1 0 0
+15 chain 1 reuse forward 27 1 0 0
+15 chain 1 reuse reverse 27 1 0 0
+15 chain 1 strict forward 27 1 0 0
+15 chain 1 strict reverse 27 1 0 0
+15 chain 2 fifo forward 27 1 0 0
+15 chain 2 fifo reverse 27 1 0 0
+15 chain 2 reuse forward 44 2 1 1
+15 chain 2 reuse reverse 47 2 1 2
+15 chain 2 strict forward 46 2 4 0
+15 chain 2 strict reverse 46 2 2 0
+15 chain 4 fifo forward 27 1 0 0
+15 chain 4 fifo reverse 27 1 0 0
+15 chain 4 reuse forward 48 4 2 3
+15 chain 4 reuse reverse 50 4 3 4
+15 chain 4 strict forward 52 4 7 0
+15 chain 4 strict reverse 53 4 9 0
+15 chain 8 fifo forward 27 1 0 0
+15 chain 8 fifo reverse 27 1 0 0
+15 chain 8 reuse forward 52 8 2 7
+15 chain 8 reuse reverse 49 8 5 3
+15 chain 8 strict forward 33 8 4 0
+15 chain 8 strict reverse 51 8 10 0
+15 triples 1 fifo forward 137 1 0 0
+15 triples 1 fifo reverse 137 1 0 0
+15 triples 1 reuse forward 137 1 0 0
+15 triples 1 reuse reverse 137 1 0 0
+15 triples 1 strict forward 137 1 0 0
+15 triples 1 strict reverse 137 1 0 0
+15 triples 2 fifo forward 137 1 0 0
+15 triples 2 fifo reverse 137 1 0 0
+15 triples 2 reuse forward 158 2 2 6
+15 triples 2 reuse reverse 159 2 5 4
+15 triples 2 strict forward 164 2 11 0
+15 triples 2 strict reverse 160 2 12 0
+15 triples 4 fifo forward 137 1 0 0
+15 triples 4 fifo reverse 137 1 0 0
+15 triples 4 reuse forward 179 4 13 23
+15 triples 4 reuse reverse 179 4 9 20
+15 triples 4 strict forward 170 4 42 0
+15 triples 4 strict reverse 189 4 44 0
+15 triples 8 fifo forward 137 1 0 0
+15 triples 8 fifo reverse 137 1 0 0
+15 triples 8 reuse forward 187 8 24 42
+15 triples 8 reuse reverse 176 8 16 32
+15 triples 8 strict forward 188 8 72 0
+15 triples 8 strict reverse 185 8 56 0
+15 unsat 1 fifo forward 15 1 0 0
+15 unsat 1 fifo reverse 15 1 0 0
+15 unsat 1 reuse forward 15 1 0 0
+15 unsat 1 reuse reverse 15 1 0 0
+15 unsat 1 strict forward 15 1 0 0
+15 unsat 1 strict reverse 15 1 0 0
+15 unsat 2 fifo forward 15 1 0 0
+15 unsat 2 fifo reverse 15 1 0 0
+15 unsat 2 reuse forward 15 2 0 2
+15 unsat 2 reuse reverse 16 2 0 1
+15 unsat 2 strict forward 16 2 1 0
+15 unsat 2 strict reverse 17 2 1 0
+15 unsat 4 fifo forward 15 1 0 0
+15 unsat 4 fifo reverse 15 1 0 0
+15 unsat 4 reuse forward 20 4 1 3
+15 unsat 4 reuse reverse 20 4 1 3
+15 unsat 4 strict forward 18 4 3 0
+15 unsat 4 strict reverse 20 4 5 0
+15 unsat 8 fifo forward 15 1 0 0
+15 unsat 8 fifo reverse 15 1 0 0
+15 unsat 8 reuse forward 20 7 1 3
+15 unsat 8 reuse reverse 22 8 1 5
+15 unsat 8 strict forward 19 8 4 0
+15 unsat 8 strict reverse 20 8 5 0
+20 chain 1 fifo forward 27 1 0 0
+20 chain 1 fifo reverse 27 1 0 0
+20 chain 1 reuse forward 27 1 0 0
+20 chain 1 reuse reverse 27 1 0 0
+20 chain 1 strict forward 27 1 0 0
+20 chain 1 strict reverse 27 1 0 0
+20 chain 2 fifo forward 27 1 0 0
+20 chain 2 fifo reverse 27 1 0 0
+20 chain 2 reuse forward 45 2 1 3
+20 chain 2 reuse reverse 45 2 1 2
+20 chain 2 strict forward 46 2 3 0
+20 chain 2 strict reverse 45 2 3 0
+20 chain 4 fifo forward 27 1 0 0
+20 chain 4 fifo reverse 27 1 0 0
+20 chain 4 reuse forward 52 4 2 5
+20 chain 4 reuse reverse 49 4 5 3
+20 chain 4 strict forward 50 4 6 0
+20 chain 4 strict reverse 51 4 10 0
+20 chain 8 fifo forward 27 1 0 0
+20 chain 8 fifo reverse 27 1 0 0
+20 chain 8 reuse forward 40 8 1 8
+20 chain 8 reuse reverse 51 8 8 5
+20 chain 8 strict forward 33 8 3 0
+20 chain 8 strict reverse 54 8 13 0
+20 triples 1 fifo forward 187 1 0 0
+20 triples 1 fifo reverse 187 1 0 0
+20 triples 1 reuse forward 187 1 0 0
+20 triples 1 reuse reverse 187 1 0 0
+20 triples 1 strict forward 187 1 0 0
+20 triples 1 strict reverse 187 1 0 0
+20 triples 2 fifo forward 187 1 0 0
+20 triples 2 fifo reverse 187 1 0 0
+20 triples 2 reuse forward 216 2 8 8
+20 triples 2 reuse reverse 216 2 11 4
+20 triples 2 strict forward 218 2 18 0
+20 triples 2 strict reverse 217 2 14 0
+20 triples 4 fifo forward 187 1 0 0
+20 triples 4 fifo reverse 187 1 0 0
+20 triples 4 reuse forward 242 4 23 33
+20 triples 4 reuse reverse 257 4 22 45
+20 triples 4 strict forward 240 4 54 0
+20 triples 4 strict reverse 250 4 55 0
+20 triples 8 fifo forward 187 1 0 0
+20 triples 8 fifo reverse 187 1 0 0
+20 triples 8 reuse forward 269 8 43 54
+20 triples 8 reuse reverse 231 8 39 36
+20 triples 8 strict forward 279 8 108 0
+20 triples 8 strict reverse 238 8 74 0
+20 unsat 1 fifo forward 15 1 0 0
+20 unsat 1 fifo reverse 15 1 0 0
+20 unsat 1 reuse forward 15 1 0 0
+20 unsat 1 reuse reverse 15 1 0 0
+20 unsat 1 strict forward 15 1 0 0
+20 unsat 1 strict reverse 15 1 0 0
+20 unsat 2 fifo forward 15 1 0 0
+20 unsat 2 fifo reverse 15 1 0 0
+20 unsat 2 reuse forward 16 2 0 1
+20 unsat 2 reuse reverse 16 2 1 0
+20 unsat 2 strict forward 17 2 1 0
+20 unsat 2 strict reverse 15 2 0 0
+20 unsat 4 fifo forward 15 1 0 0
+20 unsat 4 fifo reverse 15 1 0 0
+20 unsat 4 reuse forward 22 4 1 5
+20 unsat 4 reuse reverse 23 4 1 6
+20 unsat 4 strict forward 19 4 4 0
+20 unsat 4 strict reverse 18 4 3 0
+20 unsat 8 fifo forward 15 1 0 0
+20 unsat 8 fifo reverse 15 1 0 0
+20 unsat 8 reuse forward 20 7 1 3
+20 unsat 8 reuse reverse 19 7 0 3
+20 unsat 8 strict forward 18 8 3 0
+20 unsat 8 strict reverse 21 8 6 0
