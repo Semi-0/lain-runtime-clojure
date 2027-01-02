@@ -1,0 +1,23 @@
+(load-lain "lain:ddb")
+(load-lain "lain:ttms")
+
+(define target (ttms:init 4 0))
+
+(define transform
+  ((hypo-net 'increment) [x]
+    (+ x 1)))
+
+(define transform
+  ((hypo-net 'double) [x]
+    (* x 2)))
+
+(define transform
+  ((hypo-net 'also-double) [x]
+    (+ x 3)))
+
+(define goal (transform 3))
+
+(<-> goal target)
+
+(ddb:solve-all goal)
+(ddb:close goal)
