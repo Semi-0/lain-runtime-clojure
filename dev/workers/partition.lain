@@ -1,0 +1,15 @@
+;; A positive priority offers to split this choice. Zero keeps it local.
+(define adaptive-partition
+  (network [budget]
+    (network [candidates volume workers]
+      (define size
+        (data:count candidates))
+
+      (define priority
+        (data:pick (> workers 1)
+                   (data:pick (> volume budget)
+                              (data:pick (> size 1) size 0)
+                              0)
+                   0))
+
+      (data:record 'priority priority 'order candidates))))

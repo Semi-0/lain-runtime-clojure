@@ -20,6 +20,7 @@
         (first ordered)))))
 
 (def ^:dynamic *parallel-dispatch* nil)
+(def ^:dynamic *compile-policy* policy)
 
 (defn local-search [root question policies]
   (let [n (:program/net root)
@@ -60,7 +61,7 @@
                 target (when strategy (env/resolve-binding-id n (:program/env root) strategy))
                 by-cell (into {} (for [{:keys [policy cell]} (:choices q)] [cell (or policy target)]))
                 plans (into {} (for [id (distinct (vals by-cell))]
-                                 [id (policy n (facts/base n id))]))]
+                                 [id (*compile-policy* n (facts/base n id))]))]
             (generic/handlers #((or *parallel-dispatch* local-search) root q (comp plans by-cell)))))))))
 
 (defn submit [s src]

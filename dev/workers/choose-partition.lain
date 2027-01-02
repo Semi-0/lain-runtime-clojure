@@ -1,0 +1,10 @@
+(load-lain "lain:ddb")
+(load-lain "partition.lain")
+
+(domain x (range 1 4))
+(domain y (range 1 4))
+
+(choose x (adaptive-partition 8))
+(choose y (adaptive-partition 8))
+
+(<-> (+ x y) 5)

@@ -239,15 +239,18 @@
         (assert (= (frequencies answers) (frequencies (:answers out))))
         (prn :chain size :workers slots :partitions leaves :answers (:answers out))))))
 
+(load-file "dev/workers/partition.clj")
+
 (let [[size workload _ order mode] *command-line-args*
       s (project/open-project {})
       pools (into {} (map #(vector % (pool-info %)) [1 2 4 8]))]
   (try
     (let [base (submit s (str "(load-lain \"lain:ddb\")\n" orders))
           kinds (if (= workload "batch") [:triples :chain :unsat] [(keyword workload)])]
-      (if (= mode "adaptive")
-        (adaptive-test base pools)
-        (let [control? (= mode "indexed")]
+      (cond
+        (= mode "adaptive") (adaptive-test base pools)
+        (= mode "choose") (partition-study base pools size workload order)
+        :else (let [control? (= mode "indexed")]
           ((if control? hard-handlers local-handlers)
            #(with-redefs [generic/feedback indexed-feedback]
               (doseq [k (if (= order "reverse") (reverse kinds) kinds)]

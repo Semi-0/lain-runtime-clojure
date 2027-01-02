@@ -5,7 +5,7 @@ out=${1:?Usage: bash dev/workers/within.sh NEW_RESULT_DIR}
 mode=${2:-network}
 case "$mode" in
   network|async|stale) expected=48 ;;
-  indexed) expected=36 ;;
+  choose|indexed) expected=36 ;;
   *) exit 2 ;;
 esac
 mkdir "$out"
