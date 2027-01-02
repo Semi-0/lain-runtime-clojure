@@ -1,0 +1,351 @@
+async
+10-forward peak-MiB 521.2 swap-out-MiB 0.0
+10-reverse peak-MiB 474.3 swap-out-MiB 0.0
+15-forward peak-MiB 579.1 swap-out-MiB 0.0
+15-reverse peak-MiB 567.4 swap-out-MiB 0.0
+20-forward peak-MiB 586.4 swap-out-MiB 0.0
+20-reverse peak-MiB 586.4 swap-out-MiB 0.0
+N case width wall-ms cpu-ms allocated-MB tells speedup Q1-Q3 partition-ms partition-cpu-ms partition-MB partition-tells answers
+10 triples 1 32.821 27.862 26.157 12.0 1.0 26.789-57.219 15.004 14.913 19.368 12 4
+10 triples 2 42.209 57.831 30.694 12.0 0.78 22.252-53.064 21.868 25.939 19.564 12 4
+10 triples 4 29.204 55.383 32.662 12.0 1.12 28.795-29.746 16.808 26.081 19.571 12 4
+10 triples 8 34.045 65.618 33.648 12.0 0.96 32.840-36.086 12.25 27.3 19.563 12 4
+10 chain 1 39.703 34.444 35.668 3.0 1.0 32.078-57.065 25.793 25.17 38.273 3 1
+10 chain 2 49.391 67.686 44.056 3.0 0.8 36.816-61.455 24.683 34.635 38.479 3 1
+10 chain 4 42.309 65.871 44.045 3.0 0.94 34.493-52.557 26.71 44.047 38.473 3 1
+10 chain 8 47.007 61.507 45.123 3.0 0.84 39.274-127.918 23.128 45.666 38.479 3 1
+10 unsat 1 14.914 12.125 4.713 0.0 1.0 12.071-17.647 6.772 6.755 8.982 8 0
+10 unsat 2 8.649 11.267 4.731 0.0 1.72 6.697-12.494 9.739 14.317 9.177 8 0
+10 unsat 4 7.646 12.631 5.332 0.0 1.95 4.479-10.431 6.983 14.088 9.171 8 0
+10 unsat 8 6.943 13.819 5.727 0.0 2.15 4.704-10.817 4.729 14.798 9.183 8 0
+15 triples 1 62.001 56.922 66.595 24.0 1.0 52.140-72.344 27.257 27.083 40.988 24 8
+15 triples 2 53.7 78.386 74.795 24.0 1.15 43.646-74.201 47.306 56.532 41.171 24 8
+15 triples 4 46.732 95.464 78.809 24.0 1.33 41.401-62.064 27.98 57.166 41.192 24 8
+15 triples 8 59.971 120.721 86.701 24.0 1.03 50.396-67.335 15.389 51.229 41.185 24 8
+15 chain 1 78.573 72.042 94.28 3.0 1.0 75.163-81.929 119.585 116.265 242.117 3 1
+15 chain 2 65.809 99.585 103.47 3.0 1.19 59.145-91.000 71.167 121.125 242.315 3 1
+15 chain 4 60.738 107.56 102.82 3.0 1.29 52.060-76.861 71.083 173.696 242.316 3 1
+15 chain 8 64.564 131.247 104.813 3.0 1.22 40.718-74.900 46.121 177.259 242.313 3 1
+15 unsat 1 14.724 13.674 6.905 0.0 1.0 10.836-18.242 9.119 9.106 13.532 8 0
+15 unsat 2 10.034 12.543 6.758 0.0 1.47 8.113-12.849 8.402 12.305 13.721 8 0
+15 unsat 4 9.656 14.968 8.804 0.0 1.52 9.025-10.306 8.017 17.533 13.724 8 0
+15 unsat 8 9.982 17.515 8.508 0.0 1.48 7.813-11.799 5.613 15.943 13.721 8 0
+20 triples 1 102.802 95.463 130.656 36.0 1.0 95.712-109.480 46.671 46.655 81.892 35 12
+20 triples 2 110.454 178.419 140.963 36.0 0.93 98.471-123.338 45.874 57.542 82.085 35 12
+20 triples 4 128.532 221.622 159.289 36.0 0.8 101.615-135.028 39.425 89.307 82.095 35 12
+20 triples 8 113.862 204.526 151.155 36.0 0.9 109.612-119.283 22.508 83.434 82.089 35 12
+20 chain 1 147.019 141.525 208.633 3.0 1.0 143.834-152.676 548.344 539.117 1242.605 3 1
+20 chain 2 105.287 162.281 217.438 3.0 1.4 94.162-112.679 288.913 544.934 1242.797 3 1
+20 chain 4 90.913 199.68 220.746 3.0 1.62 84.235-107.273 153.755 543.089 1242.795 3 1
+20 chain 8 83.7 223.37 234.883 3.0 1.76 82.299-84.691 89.497 559.367 1242.8 3 1
+20 unsat 1 13.432 12.733 10.448 0.0 1.0 9.835-18.299 13.215 13.207 22.886 8 0
+20 unsat 2 9.299 12.694 11.379 0.0 1.44 8.004-10.542 13.513 22.353 23.083 8 0
+20 unsat 4 10.8 19.204 13.65 0.0 1.24 8.799-12.120 10.045 21.24 23.079 8 0
+20 unsat 8 11.41 20.169 13.494 0.0 1.18 9.427-12.252 6.476 19.668 23.089 8 0
+N case width min-emitting max-emitting choice-choice choice-constraint constraint-constraint decision-decision (out of two traces)
+10 triples 1 104 104 0 0 0 0
+10 triples 2 134 137 2 2 2 2
+10 triples 4 142 154 2 2 2 2
+10 triples 8 182 185 2 2 2 2
+10 chain 1 33 33 0 0 0 0
+10 chain 2 64 65 2 1 2 1
+10 chain 4 69 72 2 2 2 1
+10 chain 8 75 79 2 2 2 2
+10 unsat 1 18 18 0 0 0 0
+10 unsat 2 19 19 2 2 2 0
+10 unsat 4 19 21 2 2 2 0
+10 unsat 8 20 23 2 2 2 0
+15 triples 1 180 180 0 0 0 0
+15 triples 2 223 231 2 2 2 2
+15 triples 4 247 256 2 2 2 2
+15 triples 8 251 281 2 2 2 2
+15 chain 1 33 33 0 0 0 0
+15 chain 2 62 66 2 1 2 0
+15 chain 4 62 72 2 2 2 1
+15 chain 8 42 74 2 2 2 2
+15 unsat 1 18 18 0 0 0 0
+15 unsat 2 19 19 2 2 2 0
+15 unsat 4 24 24 2 2 2 0
+15 unsat 8 21 22 2 2 2 0
+20 triples 1 248 248 0 0 0 0
+20 triples 2 292 304 2 2 2 1
+20 triples 4 387 387 2 2 2 2
+20 triples 8 375 383 2 2 2 2
+20 chain 1 33 33 0 0 0 0
+20 chain 2 64 65 2 1 2 0
+20 chain 4 61 65 2 2 2 1
+20 chain 8 47 74 2 2 2 2
+20 unsat 1 18 18 0 0 0 0
+20 unsat 2 19 22 2 2 2 0
+20 unsat 4 23 25 2 2 2 0
+20 unsat 8 22 24 2 2 2 0
+10-forward indexed-peak-MiB 498.6 swap-out-MiB 0.0
+10-reverse indexed-peak-MiB 513.8 swap-out-MiB 0.0
+15-forward indexed-peak-MiB 534.2 swap-out-MiB 0.0
+15-reverse indexed-peak-MiB 537.9 swap-out-MiB 0.0
+20-forward indexed-peak-MiB 616.0 swap-out-MiB 0.0
+20-reverse indexed-peak-MiB 670.3 swap-out-MiB 0.0
+N case width indexed-partitions-ms cpu-ms allocated-MB tells Q1-Q3
+10 triples 1 28.967 26.553 29.89 12.0 22.784-47.320
+10 triples 2 35.571 47.081 30.099 12.0 33.927-40.295
+10 triples 4 28.249 44.612 30.108 12.0 13.749-32.484
+10 triples 8 18.817 40.915 30.093 12.0 15.345-24.052
+10 chain 1 34.948 33.808 41.588 3.0 30.573-38.616
+10 chain 2 40.183 57.207 41.795 3.0 32.757-47.644
+10 chain 4 36.665 65.7 41.796 3.0 33.764-40.023
+10 chain 8 31.507 61.422 41.798 3.0 27.292-33.308
+10 unsat 1 14.26 13.649 10.475 8.0 7.975-28.059
+10 unsat 2 14.995 22.457 10.677 8.0 12.168-21.439
+10 unsat 4 8.408 20.824 10.67 8.0 7.405-13.426
+10 unsat 8 8.145 20.188 10.68 8.0 5.074-10.369
+15 triples 1 48.543 47.45 72.225 24.0 46.473-50.555
+15 triples 2 74.56 91.905 72.435 24.0 66.025-81.021
+15 triples 4 38.932 87.134 72.447 24.0 36.253-42.167
+15 triples 8 23.059 81.089 72.447 24.0 21.506-29.227
+15 chain 1 82.564 78.122 105.603 3.0 70.888-96.436
+15 chain 2 62.131 97.825 105.815 3.0 61.787-62.472
+15 chain 4 54.032 121.643 105.806 3.0 52.172-56.404
+15 chain 8 39.133 116.097 105.812 3.0 37.352-41.410
+15 unsat 1 13.915 13.629 14.716 8.0 12.242-16.608
+15 unsat 2 17.518 21.326 14.921 8.0 14.592-19.614
+15 unsat 4 9.604 25.0 14.922 8.0 8.073-10.908
+15 unsat 8 6.447 23.34 14.927 8.0 5.711-7.409
+20 triples 1 92.962 91.45 149.142 35.0 92.145-99.218
+20 triples 2 65.729 99.486 149.363 35.0 60.702-72.466
+20 triples 4 64.391 147.264 149.351 35.0 59.161-65.467
+20 triples 8 35.934 152.506 149.348 35.0 31.348-40.970
+20 chain 1 143.994 141.422 233.874 3.0 142.933-145.580
+20 chain 2 82.581 145.879 234.074 3.0 81.301-82.779
+20 chain 4 68.403 176.472 234.074 3.0 66.878-76.408
+20 chain 8 59.038 223.326 234.078 3.0 55.650-61.797
+20 unsat 1 15.701 15.448 21.063 8.0 13.380-18.482
+20 unsat 2 12.334 19.448 21.264 8.0 11.543-12.781
+20 unsat 4 12.898 27.31 21.242 8.0 10.215-16.130
+20 unsat 8 7.279 28.987 21.25 8.0 6.517-9.215
+N case width domain-merge-attempts strongest-attempts threads stale-retries order
+10 triples 8 123 123 8 51 forward
+10 triples 4 99 99 4 19 forward
+10 triples 2 101 101 2 6 forward
+10 triples 1 81 81 1 0 forward
+10 chain 8 56 56 8 13 forward
+10 chain 4 50 50 4 7 forward
+10 chain 2 46 46 2 3 forward
+10 chain 1 27 27 1 0 forward
+10 unsat 8 17 17 8 2 forward
+10 unsat 4 18 18 4 3 forward
+10 unsat 2 16 16 2 1 forward
+10 unsat 1 15 15 1 0 forward
+10 unsat 1 15 15 1 0 reverse
+10 unsat 2 16 16 2 1 reverse
+10 unsat 4 16 16 4 2 reverse
+10 unsat 8 20 20 8 5 reverse
+10 chain 1 27 27 1 0 reverse
+10 chain 2 47 47 2 4 reverse
+10 chain 4 52 52 4 10 reverse
+10 chain 8 50 50 8 9 reverse
+10 triples 1 81 81 1 0 reverse
+10 triples 2 99 99 2 6 reverse
+10 triples 4 110 110 4 27 reverse
+10 triples 8 117 117 8 29 reverse
+15 triples 8 182 182 8 73 forward
+15 triples 4 172 172 4 36 forward
+15 triples 2 162 162 2 11 forward
+15 triples 1 137 137 1 0 forward
+15 chain 8 36 36 8 4 forward
+15 chain 4 54 54 4 13 forward
+15 chain 2 48 48 2 5 forward
+15 chain 1 27 27 1 0 forward
+15 unsat 8 18 18 7 3 forward
+15 unsat 4 21 21 4 5 forward
+15 unsat 2 16 16 2 1 forward
+15 unsat 1 15 15 1 0 forward
+15 unsat 1 15 15 1 0 reverse
+15 unsat 2 16 16 2 1 reverse
+15 unsat 4 21 21 4 5 reverse
+15 unsat 8 19 19 7 4 reverse
+15 chain 1 27 27 1 0 reverse
+15 chain 2 44 44 2 2 reverse
+15 chain 4 54 54 4 10 reverse
+15 chain 8 49 49 8 8 reverse
+15 triples 1 137 137 1 0 reverse
+15 triples 2 160 160 2 10 reverse
+15 triples 4 159 159 4 22 reverse
+15 triples 8 175 175 8 50 reverse
+20 triples 8 261 261 8 96 forward
+20 triples 4 243 243 4 66 forward
+20 triples 2 218 218 2 18 forward
+20 triples 1 187 187 1 0 forward
+20 chain 8 41 41 8 7 forward
+20 chain 4 50 50 4 5 forward
+20 chain 2 47 47 2 5 forward
+20 chain 1 27 27 1 0 forward
+20 unsat 8 19 19 7 4 forward
+20 unsat 4 22 22 4 7 forward
+20 unsat 2 19 19 2 4 forward
+20 unsat 1 15 15 1 0 forward
+20 unsat 1 15 15 1 0 reverse
+20 unsat 2 16 16 2 1 reverse
+20 unsat 4 20 20 4 5 reverse
+20 unsat 8 21 21 7 6 reverse
+20 chain 1 27 27 1 0 reverse
+20 chain 2 46 46 2 2 reverse
+20 chain 4 45 45 4 4 reverse
+20 chain 8 50 50 8 9 reverse
+20 triples 1 187 187 1 0 reverse
+20 triples 2 214 214 2 12 reverse
+20 triples 4 241 241 4 58 reverse
+20 triples 8 253 253 8 86 reverse
+fifo
+10-forward peak-MiB 477.2 swap-out-MiB 0.0
+10-reverse peak-MiB 512.4 swap-out-MiB 0.0
+15-forward peak-MiB 516.2 swap-out-MiB 0.0
+15-reverse peak-MiB 576.7 swap-out-MiB 0.0
+20-forward peak-MiB 503.0 swap-out-MiB 0.0
+20-reverse peak-MiB 559.7 swap-out-MiB 0.0
+N case width wall-ms cpu-ms allocated-MB tells speedup Q1-Q3 partition-ms partition-cpu-ms partition-MB partition-tells answers
+10 triples 1 18.602 18.148 22.579 12.0 1.0 16.811-19.603 15.004 14.913 19.368 12 4
+10 triples 2 45.075 46.43 26.74 12.0 0.41 43.331-46.853 21.868 25.939 19.564 12 4
+10 triples 4 42.202 48.409 28.528 12.0 0.44 35.395-46.836 16.808 26.081 19.571 12 4
+10 triples 8 32.705 47.389 28.847 12.0 0.57 31.491-38.717 12.25 27.3 19.563 12 4
+10 chain 1 27.63 27.544 34.553 3.0 1.0 26.759-28.917 25.793 25.17 38.273 3 1
+10 chain 2 38.27 42.367 35.622 3.0 0.72 36.237-40.062 24.683 34.635 38.479 3 1
+10 chain 4 33.623 35.459 35.617 3.0 0.82 32.810-35.760 26.71 44.047 38.473 3 1
+10 chain 8 32.662 34.645 35.636 3.0 0.85 31.875-36.033 23.128 45.666 38.479 3 1
+10 unsat 1 4.496 4.489 4.011 0.0 1.0 4.247-5.030 6.772 6.755 8.982 8 0
+10 unsat 2 9.387 10.267 4.647 0.0 0.48 7.493-10.481 9.739 14.317 9.177 8 0
+10 unsat 4 7.873 10.541 4.994 0.0 0.57 6.403-8.898 6.983 14.088 9.171 8 0
+10 unsat 8 6.775 9.322 4.687 0.0 0.66 6.572-7.623 4.729 14.798 9.183 8 0
+15 triples 1 45.382 43.749 60.364 24.0 1.0 43.039-64.668 27.257 27.083 40.988 24 8
+15 triples 2 90.148 98.832 69.738 24.0 0.5 85.228-95.964 47.306 56.532 41.171 24 8
+15 triples 4 76.884 98.1 71.667 24.0 0.59 74.895-80.880 27.98 57.166 41.192 24 8
+15 triples 8 64.0 88.725 72.8 24.0 0.71 62.478-64.968 15.389 51.229 41.185 24 8
+15 chain 1 66.328 63.891 93.015 3.0 1.0 64.563-69.051 119.585 116.265 242.117 3 1
+15 chain 2 83.377 96.571 94.084 3.0 0.8 81.710-84.372 71.167 121.125 242.315 3 1
+15 chain 4 74.189 72.904 94.091 3.0 0.89 73.238-74.966 71.083 173.696 242.316 3 1
+15 chain 8 71.62 72.152 94.107 3.0 0.93 70.310-73.366 46.121 177.259 242.313 3 1
+15 unsat 1 5.019 5.016 6.157 0.0 1.0 4.438-5.859 9.119 9.106 13.532 8 0
+15 unsat 2 10.228 10.828 6.798 0.0 0.49 9.638-12.481 8.402 12.305 13.721 8 0
+15 unsat 4 9.956 12.094 7.797 0.0 0.5 7.935-10.214 8.017 17.533 13.724 8 0
+15 unsat 8 7.74 10.035 6.895 0.0 0.65 6.813-10.274 5.613 15.943 13.721 8 0
+20 triples 1 80.03 77.595 122.096 36.0 1.0 79.385-80.577 46.671 46.655 81.892 35 12
+20 triples 2 140.513 162.462 134.151 36.0 0.57 132.465-143.475 45.874 57.542 82.085 35 12
+20 triples 4 123.252 154.54 138.975 36.0 0.65 115.846-126.094 39.425 89.307 82.095 35 12
+20 triples 8 120.282 183.53 143.683 36.0 0.67 113.646-130.654 22.508 83.434 82.089 35 12
+20 chain 1 134.95 131.427 207.159 3.0 1.0 133.796-135.704 548.344 539.117 1242.605 3 1
+20 chain 2 157.962 183.11 208.226 3.0 0.85 154.168-165.289 288.913 544.934 1242.797 3 1
+20 chain 4 145.438 144.99 208.23 3.0 0.93 139.073-148.147 153.755 543.089 1242.795 3 1
+20 chain 8 143.96 144.046 208.248 3.0 0.94 143.228-144.904 89.497 559.367 1242.8 3 1
+20 unsat 1 7.204 7.17 9.602 0.0 1.0 6.772-7.590 13.215 13.207 22.886 8 0
+20 unsat 2 13.908 14.733 10.243 0.0 0.52 11.860-14.466 13.513 22.353 23.083 8 0
+20 unsat 4 10.73 14.616 12.505 0.0 0.67 10.418-11.988 10.045 21.24 23.079 8 0
+20 unsat 8 9.908 12.361 10.407 0.0 0.73 8.685-10.849 6.476 19.668 23.089 8 0
+N case width min-emitting max-emitting choice-choice choice-constraint constraint-constraint decision-decision (out of two traces)
+10 triples 1 104 104 0 0 0 0
+10 triples 2 107 107 2 2 2 1
+10 triples 4 111 111 2 2 2 2
+10 triples 8 119 119 2 2 2 2
+10 chain 1 33 33 0 0 0 0
+10 chain 2 33 33 2 2 2 1
+10 chain 4 34 34 2 2 2 1
+10 chain 8 36 36 2 2 2 2
+10 unsat 1 18 18 0 0 0 0
+10 unsat 2 18 18 2 2 2 0
+10 unsat 4 20 20 2 2 2 0
+10 unsat 8 21 21 2 2 2 0
+15 triples 1 180 180 0 0 0 0
+15 triples 2 187 187 2 2 2 2
+15 triples 4 206 206 2 2 2 2
+15 triples 8 225 225 2 2 2 2
+15 chain 1 33 33 0 0 0 0
+15 chain 2 33 33 2 2 2 0
+15 chain 4 34 34 2 2 2 0
+15 chain 8 36 36 2 2 2 1
+15 unsat 1 18 18 0 0 0 0
+15 unsat 2 18 18 2 2 2 0
+15 unsat 4 20 20 2 2 2 0
+15 unsat 8 21 21 2 2 2 0
+20 triples 1 248 248 0 0 0 0
+20 triples 2 260 260 2 2 2 2
+20 triples 4 290 290 2 2 2 2
+20 triples 8 320 320 2 2 2 2
+20 chain 1 33 33 0 0 0 0
+20 chain 2 33 33 2 2 2 0
+20 chain 4 34 34 2 2 2 1
+20 chain 8 36 36 2 2 2 1
+20 unsat 1 18 18 0 0 0 0
+20 unsat 2 18 18 2 2 2 0
+20 unsat 4 20 20 2 2 2 0
+20 unsat 8 21 21 2 2 2 0
+N case width domain-merge-attempts strongest-attempts threads stale-retries order
+10 triples 8 81 81 1 0 forward
+10 triples 4 81 81 1 0 forward
+10 triples 2 81 81 1 0 forward
+10 triples 1 81 81 1 0 forward
+10 chain 8 27 27 1 0 forward
+10 chain 4 27 27 1 0 forward
+10 chain 2 27 27 1 0 forward
+10 chain 1 27 27 1 0 forward
+10 unsat 8 15 15 1 0 forward
+10 unsat 4 15 15 1 0 forward
+10 unsat 2 15 15 1 0 forward
+10 unsat 1 15 15 1 0 forward
+10 unsat 1 15 15 1 0 reverse
+10 unsat 2 15 15 1 0 reverse
+10 unsat 4 15 15 1 0 reverse
+10 unsat 8 15 15 1 0 reverse
+10 chain 1 27 27 1 0 reverse
+10 chain 2 27 27 1 0 reverse
+10 chain 4 27 27 1 0 reverse
+10 chain 8 27 27 1 0 reverse
+10 triples 1 81 81 1 0 reverse
+10 triples 2 81 81 1 0 reverse
+10 triples 4 81 81 1 0 reverse
+10 triples 8 81 81 1 0 reverse
+15 triples 8 137 137 1 0 forward
+15 triples 4 137 137 1 0 forward
+15 triples 2 137 137 1 0 forward
+15 triples 1 137 137 1 0 forward
+15 chain 8 27 27 1 0 forward
+15 chain 4 27 27 1 0 forward
+15 chain 2 27 27 1 0 forward
+15 chain 1 27 27 1 0 forward
+15 unsat 8 15 15 1 0 forward
+15 unsat 4 15 15 1 0 forward
+15 unsat 2 15 15 1 0 forward
+15 unsat 1 15 15 1 0 forward
+15 unsat 1 15 15 1 0 reverse
+15 unsat 2 15 15 1 0 reverse
+15 unsat 4 15 15 1 0 reverse
+15 unsat 8 15 15 1 0 reverse
+15 chain 1 27 27 1 0 reverse
+15 chain 2 27 27 1 0 reverse
+15 chain 4 27 27 1 0 reverse
+15 chain 8 27 27 1 0 reverse
+15 triples 1 137 137 1 0 reverse
+15 triples 2 137 137 1 0 reverse
+15 triples 4 137 137 1 0 reverse
+15 triples 8 137 137 1 0 reverse
+20 triples 8 187 187 1 0 forward
+20 triples 4 187 187 1 0 forward
+20 triples 2 187 187 1 0 forward
+20 triples 1 187 187 1 0 forward
+20 chain 8 27 27 1 0 forward
+20 chain 4 27 27 1 0 forward
+20 chain 2 27 27 1 0 forward
+20 chain 1 27 27 1 0 forward
+20 unsat 8 15 15 1 0 forward
+20 unsat 4 15 15 1 0 forward
+20 unsat 2 15 15 1 0 forward
+20 unsat 1 15 15 1 0 forward
+20 unsat 1 15 15 1 0 reverse
+20 unsat 2 15 15 1 0 reverse
+20 unsat 4 15 15 1 0 reverse
+20 unsat 8 15 15 1 0 reverse
+20 chain 1 27 27 1 0 reverse
+20 chain 2 27 27 1 0 reverse
+20 chain 4 27 27 1 0 reverse
+20 chain 8 27 27 1 0 reverse
+20 triples 1 187 187 1 0 reverse
+20 triples 2 187 187 1 0 reverse
+20 triples 4 187 187 1 0 reverse
+20 triples 8 187 187 1 0 reverse

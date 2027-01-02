@@ -1,7 +1,7 @@
 (in-ns 'workers.trial)
 
 ;; Preference and tentative coordinates belong to this immutable snapshot.
-;; Physical commits are serial and the runner rechecks stale input snapshots.
+(def async? (= "async" (nth *command-line-args* 4 nil)))
 (defrecord Preference [ranks])
 (defrecord Coordinate [axis candidate tag])
 (defrecord Answers [rows])
@@ -107,7 +107,8 @@
         counts (atom {})
         record (fn [phase content]
                  (when (instance? workers.generic.Domain content)
-                   (assert (identical? driver (Thread/currentThread)) phase)
+                   (assert (= (not async?) (identical? driver (Thread/currentThread))) phase)
+                   (swap! counts update :threads (fnil conj #{}) (.getId (Thread/currentThread)))
                    (swap! counts update phase (fnil inc 0))))
         merge-cell cm/cell-merge
         strongest cm/strongest-value]
@@ -131,7 +132,9 @@
       (let [out (run)]
         (assert (pos? (get @counts :merge 0)))
         (assert (= (:merge @counts) (:strongest @counts)))
-        (binding [*out* *err*] (println "driver-only domain calls" @counts))
+        (binding [*out* *err*]
+          (println "domain" (:merge @counts) (:strongest @counts)
+                   (count (:threads @counts)) (:retries out 0)))
         out))))
 
 (defn overlap [events a b]
@@ -145,7 +148,7 @@
 (defn drive-one [pool width root q policies]
   (binding [generic/*pair-budget* 8192]
     (let [[g ready kinds log goal] (same-graph root q policies)
-          run #((concurrent/runner pool width (set (keys kinds)))
+          run #(((if async? concurrent/async-runner concurrent/runner) pool width (set (keys kinds)))
                 {:network g :tasks (mapv first ready)} 10000)
           result (if *events* (traced-run kinds run) (run))]
       (when-let [err (:error result)] (throw err))

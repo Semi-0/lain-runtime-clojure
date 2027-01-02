@@ -73,7 +73,7 @@
            (measure-width pools root kind n answers strategy trial 0)))))
     (assert (= snapshot (topology)))))
 
-(if (#{"network" "adaptive" "indexed"} (nth *command-line-args* 4 nil))
+(if (#{"network" "async" "adaptive" "indexed"} (nth *command-line-args* 4 nil))
   (load-file "dev/workers/within.clj")
   (let [[size workload _ order strategy] *command-line-args*
       session (project/open-project {})
