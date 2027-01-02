@@ -31,7 +31,7 @@
 
 (deftest step-networks-are-values-and-delivery-follows-event-evidence
   (let [[states output]
-        (series "(define incoming (let-cell [port] port))
+        (series "(define incoming (console:in))
                  (define advance (network [x] (+ x 1)))
                  (define twice (network [x] (* x 2)))
                  (define counter (ttms:init 1 0))
@@ -67,3 +67,18 @@
                 '[largest band])]
     (is (= [[5 10] [8 20] [8 15] [9 10] [8 20] [7 10]] states))
     (is (= '#{[a 3] [b 4]} (:event-dependencies (last output))))))
+
+(deftest console-inputs-are-independent-and-wait-for-delivery
+  (let [printed (atom [])
+        s (project/open-project {:console-writer #(swap! printed conj %)})]
+    (try
+      (submit s "(define a (console:in)) (define b (console:in))
+                 (console:out (* a 3)) (console:out b)")
+      (is (empty? @printed))
+      (submit s "(load-lain \"lain:ttms\")")
+      (submit s "(ttms:send a 1 4)")
+      (submit s "(ttms:send b 1 5)")
+      (submit s "(ttms:send a 2 7)")
+      (is (= [12 5 21] (mapv :value @printed)))
+      (is (= [7 5] (mapv #(sample s %) '[a b])))
+      (finally (project/close! s)))))

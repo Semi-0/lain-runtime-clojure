@@ -265,6 +265,15 @@
                                           (when (and (map? graph) (contains? graph :nodes))
                                             [(message target (drawing graph))])))))))]}))))}))
 
+(def console-input
+  (operator/operator-closure
+   {:name 'console:in
+    :static-installer
+    (fn [n args out]
+      (when (seq args)
+        (throw (ex-info "console:in expects no arguments" {})))
+      [(event/mark-protocol-cell (nb/ensure-cell n out) out) [] out])}))
+
 (def bindings
-  [['event:substitute substitute] ['console:out console]
+  [['event:substitute substitute] ['console:in console-input] ['console:out console]
    ['console:echo echo] ['visualize visualize]])
